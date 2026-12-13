@@ -1,0 +1,74 @@
+# Postgres + pgvector for Veroxa, mirroring docker-compose's db service.
+# The app enables the vector extension idempotently at startup
+# (app/db.py), so no init scripts are needed here.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: veroxa-db
+  namespace: veroxa
+type: Opaque
+stringData:
+  POSTGRES_USER: veroxa
+  POSTGRES_PASSWORD: <redacted>
+  POSTGRES_DB: veroxa
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: veroxa-pgdata
+  namespace: veroxa
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: veroxa-db
+  namespace: veroxa
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: veroxa-db
+  template:
+    metadata:
+      labels:
+        app: veroxa-db
+    spec:
+      containers:
+        - name: db
+          image: pgvector/pgvector:pg17
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: veroxa-db
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "veroxa", "-d", "veroxa"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: veroxa-pgdata
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: veroxa-db
+  namespace: veroxa
+spec:
+  selector:
+    app: veroxa-db
+  ports:
+    - port: 5432
+      targetPort: 5432

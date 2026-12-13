@@ -1,5 +1,8 @@
-LocalGuide/
-Gilia/.venv-deepeval/
 .DS_Store
+.env
 .venv/
-.venv/
+.venv-deepeval/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+LocalGuide/
