@@ -1,6 +1,6 @@
 """Multi-agent mode — governed separation of duties across scoped specialists.
 
-Why multi-agent in Veroxa is a governance mechanism, not roleplay:
+Why multi-agent in Roxa is a governance mechanism, not roleplay:
 1. `triage_specialist` (`triage_readonly` scope — `kb.search` only) classifies
    intent and urgency without access to any mutating connector.
 2. `evidence_researcher` (`research` scope — `kb.search` only) decomposes the

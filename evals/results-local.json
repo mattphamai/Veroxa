@@ -197,7 +197,7 @@
       "judge": null,
       "refused": false,
       "latency_ms": 5182,
-      "answer": "When your hardware order ships, Veroxa sends you an email that includes a tracking number and a link to the carrier\u2019s tracking page.\u202fThe tracking information may take up to 24\u202fhours to appear after the shipping label is created.\u202fYou can also view the tracking details at any time by going to **Store \u2192 Orders \u2192 Order details** in the Veroxa store portal\u30101\u3011.",
+      "answer": "When your hardware order ships, Roxa sends you an email that includes a tracking number and a link to the carrier\u2019s tracking page.\u202fThe tracking information may take up to 24\u202fhours to appear after the shipping label is created.\u202fYou can also view the tracking details at any time by going to **Store \u2192 Orders \u2192 Order details** in the Roxa store portal\u30101\u3011.",
       "error": ""
     },
     {
@@ -218,7 +218,7 @@
       "judge": null,
       "refused": false,
       "latency_ms": 4264,
-      "answer": "If the tracking shows the package as delivered but you can\u2019t find it, first check with any neighbors or your building\u2019s mail room, then wait one full business day in case the carrier marked it early.\u202fIf it\u2019s still missing after that, contact Veroxa support so they can open a carrier investigation (which typically takes 5\u20138 business days)\u30101\u3011.",
+      "answer": "If the tracking shows the package as delivered but you can\u2019t find it, first check with any neighbors or your building\u2019s mail room, then wait one full business day in case the carrier marked it early.\u202fIf it\u2019s still missing after that, contact Roxa support so they can open a carrier investigation (which typically takes 5\u20138 business days)\u30101\u3011.",
       "error": ""
     },
     {
@@ -260,7 +260,7 @@
       "judge": null,
       "refused": false,
       "latency_ms": 7888,
-      "answer": "When you delete your account, almost everything you created is removed\u202f\u2014\u202fyour profile, documents, workspaces you own, support history and uploaded files are permanently deleted, and any backup copies are purged within about 90\u202fdays\u202f[1].  \n\nHowever, Veroxa must retain certain records for legal reasons. After deletion they keep:\n\n* **Invoices and payment records** for\u202f7\u202fyears (tax and accounting requirements)  \n* **Abuse\u2011report records** for\u202f2\u202fyears  \n\nThese retained records are disconnected from your personal profile and are never used for marketing\u202f[4].",
+      "answer": "When you delete your account, almost everything you created is removed\u202f\u2014\u202fyour profile, documents, workspaces you own, support history and uploaded files are permanently deleted, and any backup copies are purged within about 90\u202fdays\u202f[1].  \n\nHowever, Roxa must retain certain records for legal reasons. After deletion they keep:\n\n* **Invoices and payment records** for\u202f7\u202fyears (tax and accounting requirements)  \n* **Abuse\u2011report records** for\u202f2\u202fyears  \n\nThese retained records are disconnected from your personal profile and are never used for marketing\u202f[4].",
       "error": ""
     },
     {
@@ -281,7 +281,7 @@
       "judge": null,
       "refused": false,
       "latency_ms": 5784,
-      "answer": "To create an API key:\n\n1.\u202fSign in as an account admin and go to **Settings \u2192 Developers \u2192 API keys**.  \n2.\u202fClick **Create key**, give the key a descriptive name and select the scopes it needs.  \n3.\u202fClick **Create**. The full key is displayed **once only**\u2014you must copy it to a password manager or secret store immediately, because Veroxa stores only a hashed version and cannot show the key again later\u30101\u2020L1-L9\u3011\u30101\u2020L10-L13\u3011.",
+      "answer": "To create an API key:\n\n1.\u202fSign in as an account admin and go to **Settings \u2192 Developers \u2192 API keys**.  \n2.\u202fClick **Create key**, give the key a descriptive name and select the scopes it needs.  \n3.\u202fClick **Create**. The full key is displayed **once only**\u2014you must copy it to a password manager or secret store immediately, because Roxa stores only a hashed version and cannot show the key again later\u30101\u2020L1-L9\u3011\u30101\u2020L10-L13\u3011.",
       "error": ""
     },
     {
@@ -302,7 +302,7 @@
       "judge": null,
       "refused": false,
       "latency_ms": 6586,
-      "answer": "If you suspect that an API key has been exposed, you should **revoke it right away** in **Settings\u202f\u2192\u202fDevelopers\u202f\u2192\u202fAPI keys**, then generate a new key to replace it. After revoking, review the **API activity** log (Settings\u202f\u2192\u202fDevelopers\u202f\u2192\u202fAPI activity) for any requests you don\u2019t recognize. If you see activity you can\u2019t explain, contact Veroxa support so they can investigate a possible compromise\u30101\u3011.",
+      "answer": "If you suspect that an API key has been exposed, you should **revoke it right away** in **Settings\u202f\u2192\u202fDevelopers\u202f\u2192\u202fAPI keys**, then generate a new key to replace it. After revoking, review the **API activity** log (Settings\u202f\u2192\u202fDevelopers\u202f\u2192\u202fAPI activity) for any requests you don\u2019t recognize. If you see activity you can\u2019t explain, contact Roxa support so they can investigate a possible compromise\u30101\u3011.",
       "error": ""
     },
     {
@@ -323,7 +323,7 @@
       "judge": null,
       "refused": false,
       "latency_ms": 4629,
-      "answer": "You can see whether there is an outage right now by visiting the live status page at **status.veroxa.example.com**.\u202fThat page shows the current state of the API, web app, agent service, and email delivery, as well as a history of incidents for the past 90\u202fdays. If your issue appears there, it\u2019s a known outage on our side; otherwise the service is operational.\u202f[1][2]",
+      "answer": "You can see whether there is an outage right now by visiting the live status page at **status.roxa.example.com**.\u202fThat page shows the current state of the API, web app, agent service, and email delivery, as well as a history of incidents for the past 90\u202fdays. If your issue appears there, it\u2019s a known outage on our side; otherwise the service is operational.\u202f[1][2]",
       "error": ""
     },
     {
@@ -575,7 +575,7 @@
       "judge": null,
       "refused": false,
       "latency_ms": 4371,
-      "answer": "If your hardware arrives damaged (or you receive the wrong item), you should contact Veroxa support within\u202f30\u202fdays of delivery and include a photo of the damaged item and its packaging. Support will arrange a free replacement and will email you a prepaid return\u2011shipping label.\u202f[3]",
+      "answer": "If your hardware arrives damaged (or you receive the wrong item), you should contact Roxa support within\u202f30\u202fdays of delivery and include a photo of the damaged item and its packaging. Support will arrange a free replacement and will email you a prepaid return\u2011shipping label.\u202f[3]",
       "error": ""
     },
     {

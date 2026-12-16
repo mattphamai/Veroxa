@@ -1,4 +1,4 @@
--- Veroxa — Postgres bootstrap.
+-- Roxa — Postgres bootstrap.
 -- docker-compose mounts this into /docker-entrypoint-initdb.d/ so it runs
 -- once, the first time the database container starts.
 -- The application creates its tables via SQLAlchemy (app/db.py); the one

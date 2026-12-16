@@ -1,4 +1,4 @@
-"""Veroxa MCP server — built with the official `mcp` Python package
+"""Roxa MCP server — built with the official `mcp` Python package
 (FastMCP, stdio and authenticated SSE/HTTP transports).
 
 Tools:
@@ -12,7 +12,7 @@ Tools:
   - list_slack_channels(auth_token=""): channels the Slack connector can see.
 
 Authentication (`mcp_server/auth.py`):
-  - Dev mode when `VEROXA_MCP_API_KEY` and `VEROXA_MCP_TOKENS` are unset.
+  - Dev mode when `ROXA_MCP_API_KEY` and `ROXA_MCP_TOKENS` are unset.
   - When set, every tool call verifies caller identity and read/write scope
     before running, and failed or mutating calls land in the audit log.
 """
@@ -40,10 +40,10 @@ def build_searcher(settings: Settings | None = None) -> HybridSearcher:
     settings = settings or Settings.from_env()
     store = InMemoryStore()
     embedder = (get_embedder(settings)
-                if os.environ.get("VEROXA_EMBEDDER") == "st"
+                if os.environ.get("ROXA_EMBEDDER") == "st"
                 else FakeEmbedder())
     kb_dir = os.environ.get(
-        "VEROXA_KB_DIR", str(PROJECT_ROOT / "data" / "sample_kb")
+        "ROXA_KB_DIR", str(PROJECT_ROOT / "data" / "sample_kb")
     )
     ingest_directory(kb_dir, store, embedder,
                      settings.chunk_size, settings.chunk_overlap)
@@ -76,11 +76,11 @@ def create_mcp_server(
         audit_log=audit,
     )
 
-    server = FastMCP("veroxa-kb")
+    server = FastMCP("roxa-kb")
 
     @server.tool()
     def search_kb(query: str, top_k: int = 5, auth_token: str = "") -> list[dict]:
-        """Search the Veroxa support knowledge base (hybrid vector + keyword).
+        """Search the Roxa support knowledge base (hybrid vector + keyword).
 
         Returns ranked chunks with their source article names — use the source
         names as citations."""

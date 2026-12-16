@@ -69,7 +69,7 @@ class AgentToolPolicy:
         return tool_name in self.allowed_tools
 
 
-# Default per-agent scopes across Veroxa. Individual deployments or packs can
+# Default per-agent scopes across Roxa. Individual deployments or packs can
 # narrow `support_ops` further via AGENT_ALLOWED_TOOLS.
 DEFAULT_AGENT_SCOPES: dict[str, frozenset[str]] = {
     "support_ops": frozenset({

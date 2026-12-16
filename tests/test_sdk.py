@@ -1,22 +1,22 @@
-"""Python SDK (`veroxa_sdk`): typed client, trace propagation, domain packs,
+"""Python SDK (`roxa_sdk`): typed client, trace propagation, domain packs,
 approval defaults, and typed error hierarchy."""
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from veroxa_sdk import (
-    VeroxaAuthError,
-    VeroxaClient,
-    VeroxaNotFoundError,
-    VeroxaPermissionError,
+from roxa_sdk import (
+    RoxaAuthError,
+    RoxaClient,
+    RoxaNotFoundError,
+    RoxaPermissionError,
 )
 
 
 def test_sdk_end_to_end_ask_packs_tickets_research_multi_trace_and_audit(
     client,
 ):
-    sdk = VeroxaClient(actor="sdk-integration", http_client=client)
+    sdk = RoxaClient(actor="sdk-integration", http_client=client)
 
     health = sdk.health()
     assert health["status"] == "ok"
@@ -85,15 +85,15 @@ def test_sdk_maps_401_403_and_404_to_typed_exceptions(
     )
     app = create_app(settings=cfg, store=store, embedder=embedder)
     with TestClient(app) as http:
-        bad_auth = VeroxaClient(api_key="wrong", http_client=http)
-        with pytest.raises(VeroxaAuthError) as exc_401:
+        bad_auth = RoxaClient(api_key="wrong", http_client=http)
+        with pytest.raises(RoxaAuthError) as exc_401:
             bad_auth.ask("How do refunds work?")
         assert exc_401.value.status_code == 401
 
-        authed = VeroxaClient(api_key="sdk-secret", http_client=http)
-        with pytest.raises(VeroxaNotFoundError):
+        authed = RoxaClient(api_key="sdk-secret", http_client=http)
+        with pytest.raises(RoxaNotFoundError):
             authed.ask("Question", pack="nonexistent_pack")
 
-        with pytest.raises(VeroxaPermissionError) as exc_403:
+        with pytest.raises(RoxaPermissionError) as exc_403:
             authed.submit_ticket("Refund", "Please refund", approve=True)
         assert exc_403.value.status_code == 403

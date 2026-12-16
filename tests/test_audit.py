@@ -161,7 +161,7 @@ def test_audit_survives_fresh_instance_and_enforces_api_key(
     assert e2.prev_hash == e1.entry_hash
     assert second.verify()["valid"] is True
 
-    # Auth check on /audit and /audit/verify when VEROXA_API_KEY is configured
+    # Auth check on /audit and /audit/verify when ROXA_API_KEY is configured
     cfg = Settings(
         llm_provider="fake",
         llm_fallbacks="",

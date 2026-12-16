@@ -5,7 +5,7 @@ terms mean, and how to get notified so you do not have to keep refreshing.
 
 ## Check current status
 
-The live status page at **status.veroxa.example.com** shows the current state
+The live status page at **status.roxa.example.com** shows the current state
 of the API, the web app, the agent service, and email delivery, plus a history
 of incidents for the last 90 days. If your problem is listed there, it is a
 known issue on our side and you do not need to open a ticket.

@@ -12,7 +12,7 @@
 {"question": "What data do you keep after I delete my account?", "expected_sources": ["delete-account.md"], "expected_keywords": ["invoices", "7 years"]}
 {"question": "How do I create an API key and is it shown again later?", "expected_sources": ["api-keys.md"], "expected_keywords": ["shown exactly once", "API keys"]}
 {"question": "My API key was leaked, what should I do?", "expected_sources": ["api-keys.md"], "expected_keywords": ["Revoke", "immediately"]}
-{"question": "Is there an outage right now and where can I check the service status?", "expected_sources": ["service-status-and-outages.md"], "expected_keywords": ["status page", "status.veroxa.example.com"]}
+{"question": "Is there an outage right now and where can I check the service status?", "expected_sources": ["service-status-and-outages.md"], "expected_keywords": ["status page", "status.roxa.example.com"]}
 {"question": "What happens when I upgrade my plan mid month, am I charged right away?", "expected_sources": ["plans-and-plan-changes.md"], "expected_keywords": ["prorated", "immediately"]}
 {"question": "What are the password requirements when I choose a new password?", "expected_sources": ["password-reset.md"], "expected_keywords": ["12 characters", "one uppercase", "one symbol"]}
 {"question": "I requested several password reset links, which one works?", "expected_sources": ["password-reset.md"], "expected_keywords": ["only the newest link works"]}

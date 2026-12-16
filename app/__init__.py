@@ -1,1 +1,1 @@
-"""Veroxa — AI Support Operations Platform."""
+"""Roxa — AI Support Operations Platform."""

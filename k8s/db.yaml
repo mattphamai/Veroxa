@@ -1,22 +1,22 @@
-# Postgres + pgvector for Veroxa, mirroring docker-compose's db service.
+# Postgres + pgvector for Roxa, mirroring docker-compose's db service.
 # The app enables the vector extension idempotently at startup
 # (app/db.py), so no init scripts are needed here.
 apiVersion: v1
 kind: Secret
 metadata:
-  name: veroxa-db
-  namespace: veroxa
+  name: roxa-db
+  namespace: roxa
 type: Opaque
 stringData:
-  POSTGRES_USER: veroxa
+  POSTGRES_USER: roxa
   POSTGRES_PASSWORD: <redacted>
-  POSTGRES_DB: veroxa
+  POSTGRES_DB: roxa
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: veroxa-pgdata
-  namespace: veroxa
+  name: roxa-pgdata
+  namespace: roxa
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
@@ -26,19 +26,19 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: veroxa-db
-  namespace: veroxa
+  name: roxa-db
+  namespace: roxa
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: veroxa-db
+      app: roxa-db
   template:
     metadata:
       labels:
-        app: veroxa-db
+        app: roxa-db
     spec:
       containers:
         - name: db
@@ -47,28 +47,28 @@ spec:
             - containerPort: 5432
           envFrom:
             - secretRef:
-                name: veroxa-db
+                name: roxa-db
           volumeMounts:
             - name: pgdata
               mountPath: /var/lib/postgresql/data
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "veroxa", "-d", "veroxa"]
+              command: ["pg_isready", "-U", "roxa", "-d", "roxa"]
             initialDelaySeconds: 5
             periodSeconds: 5
       volumes:
         - name: pgdata
           persistentVolumeClaim:
-            claimName: veroxa-pgdata
+            claimName: roxa-pgdata
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: veroxa-db
-  namespace: veroxa
+  name: roxa-db
+  namespace: roxa
 spec:
   selector:
-    app: veroxa-db
+    app: roxa-db
   ports:
     - port: 5432
       targetPort: 5432

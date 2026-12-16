@@ -1,6 +1,6 @@
 """Domain packs — hospital, banking, music (plus support ops) on ONE platform.
 
-Every pack reuses Veroxa's exact core:
+Every pack reuses Roxa's exact core:
 - `HybridSearcher` + `rag.ask` (citation-first answers, refusal below `min_cosine`)
 - `ScopedToolRunner` + `AgentToolPolicy` (each pack agent can ONLY call its
   own domain's read + dry-run action tool, never another domain's tools)
@@ -113,7 +113,7 @@ PACK_SPECS: dict[str, DomainPackSpec] = {
         kb_dir=DATA_DIR / "sample_kb",
         min_cosine=0.20,
         system_prompt=(
-            "You are Veroxa Support Ops. Answer ONLY from the numbered support "
+            "You are Roxa Support Ops. Answer ONLY from the numbered support "
             "sources provided, citing every factual claim with [1], [2]. "
             "Never invent refund windows, prices, or SLAs."
         ),
@@ -150,7 +150,7 @@ PACK_SPECS: dict[str, DomainPackSpec] = {
         kb_dir=DATA_DIR / "packs" / "hospital",
         min_cosine=0.22,
         system_prompt=(
-            "You are Veroxa Hospital Operations Assistant. Answer ONLY from the "
+            "You are Roxa Hospital Operations Assistant. Answer ONLY from the "
             "approved hospital policy excerpts provided, citing every claim "
             "with [1], [2]. Never provide medical diagnoses, prescribe or "
             "alter medications, or extrapolate clinical advice beyond the text."
@@ -187,7 +187,7 @@ PACK_SPECS: dict[str, DomainPackSpec] = {
         kb_dir=DATA_DIR / "packs" / "banking",
         min_cosine=0.22,
         system_prompt=(
-            "You are Veroxa Banking Operations Assistant. Answer ONLY from the "
+            "You are Roxa Banking Operations Assistant. Answer ONLY from the "
             "approved banking policy excerpts provided, citing every claim "
             "with [1], [2]. Keep dollar limits, Regulation E windows, and "
             "cutoff times exact; never invent rates or waive security controls."
@@ -224,7 +224,7 @@ PACK_SPECS: dict[str, DomainPackSpec] = {
         kb_dir=DATA_DIR / "packs" / "music",
         min_cosine=0.20,
         system_prompt=(
-            "You are Veroxa Music Rights & Catalog Assistant. Answer ONLY from "
+            "You are Roxa Music Rights & Catalog Assistant. Answer ONLY from "
             "the approved catalog, licensing, royalty, and delivery policy "
             "excerpts provided, citing every claim with [1], [2]. Never grant "
             "uncleared rights or invent payout terms."
@@ -261,7 +261,7 @@ PACK_SPECS: dict[str, DomainPackSpec] = {
         kb_dir=DATA_DIR / "packs" / "media",
         min_cosine=0.20,
         system_prompt=(
-            "You are Veroxa Media & Broadcast Operations Assistant. Answer ONLY "
+            "You are Roxa Media & Broadcast Operations Assistant. Answer ONLY "
             "from the approved broadcast QC specs, rights policies, timecoded "
             "transcripts, and cue sheets provided, citing every factual claim "
             "with [1], [2] and preserving timecode references when present. "

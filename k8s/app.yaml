@@ -1,11 +1,11 @@
-# The Veroxa API. Self-contained by default (fake provider) so the
+# The Roxa API. Self-contained by default (fake provider) so the
 # cluster answers offline; for a real engine, set LLM_PROVIDER in the
 # ConfigMap and put the matching key in the Secret, then re-apply.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: veroxa-app
-  namespace: veroxa
+  name: roxa-app
+  namespace: roxa
 data:
   LLM_PROVIDER: "fake"
   LLM_FALLBACKS: ""
@@ -15,8 +15,8 @@ data:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: veroxa-app
-  namespace: veroxa
+  name: roxa-app
+  namespace: roxa
 type: Opaque
 stringData:
   GEMINI_API_KEY: ""
@@ -28,34 +28,34 @@ stringData:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: veroxa-app
-  namespace: veroxa
+  name: roxa-app
+  namespace: roxa
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: veroxa-app
+      app: roxa-app
   template:
     metadata:
       labels:
-        app: veroxa-app
+        app: roxa-app
     spec:
       containers:
         - name: app
           # Built locally and loaded into the cluster
-          # (docker build -t veroxa-app:latest . && kind load docker-image).
-          image: veroxa-app:latest
+          # (docker build -t roxa-app:latest . && kind load docker-image).
+          image: roxa-app:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
           env:
             - name: DATABASE_URL
-              value: postgresql+psycopg://veroxa:veroxa@veroxa-db:5432/veroxa
+              value: postgresql+psycopg://roxa:roxa@roxa-db:5432/roxa
           envFrom:
             - configMapRef:
-                name: veroxa-app
+                name: roxa-app
             - secretRef:
-                name: veroxa-app
+                name: roxa-app
           readinessProbe:
             httpGet:
               path: /health
@@ -72,11 +72,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: veroxa-app
-  namespace: veroxa
+  name: roxa-app
+  namespace: roxa
 spec:
   selector:
-    app: veroxa-app
+    app: roxa-app
   ports:
     - port: 80
       targetPort: 8000

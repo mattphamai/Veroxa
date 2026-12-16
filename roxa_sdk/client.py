@@ -1,12 +1,12 @@
-"""Typed Python client for the Veroxa governed agent platform.
+"""Typed Python client for the Roxa governed agent platform.
 
-Built directly on `httpx` (already part of Veroxa's $0 dependency stack),
+Built directly on `httpx` (already part of Roxa's $0 dependency stack),
 with zero extra runtime dependencies:
 
-    from veroxa_sdk import VeroxaClient
+    from roxa_sdk import RoxaClient
 
-    with VeroxaClient("http://localhost:8001", api_key="...", actor="ops-cli") as veroxa:
-        ans = veroxa.ask("How do refunds work?")
+    with RoxaClient("http://localhost:8001", api_key="...", actor="ops-cli") as roxa:
+        ans = roxa.ask("How do refunds work?")
         if not ans.refused:
             print(ans.answer, ans.citations)
 
@@ -21,8 +21,8 @@ from typing import Any
 import httpx
 
 
-class VeroxaAPIError(RuntimeError):
-    """Base error raised on non-2xx responses from the Veroxa API."""
+class RoxaAPIError(RuntimeError):
+    """Base error raised on non-2xx responses from the Roxa API."""
 
     def __init__(self, status_code: int, detail: str,
                  trace_id: str | None = None) -> None:
@@ -32,15 +32,15 @@ class VeroxaAPIError(RuntimeError):
         self.trace_id = trace_id
 
 
-class VeroxaAuthError(VeroxaAPIError):
+class RoxaAuthError(RoxaAPIError):
     """401 Unauthorized (missing or invalid X-API-Key)."""
 
 
-class VeroxaPermissionError(VeroxaAPIError):
+class RoxaPermissionError(RoxaAPIError):
     """403 Forbidden (tool scope violation or blocked action)."""
 
 
-class VeroxaNotFoundError(VeroxaAPIError):
+class RoxaNotFoundError(RoxaAPIError):
     """404 Not Found (unknown pack, trace, eval run, or KB source)."""
 
 
@@ -118,8 +118,8 @@ def _parse_citations(raw: list[dict[str, Any]] | None) -> list[CitationItem]:
     ]
 
 
-class VeroxaClient:
-    """Small synchronous SDK for Veroxa's RAG, agent, pack, and governance APIs."""
+class RoxaClient:
+    """Small synchronous SDK for Roxa's RAG, agent, pack, and governance APIs."""
 
     def __init__(
         self,
@@ -142,7 +142,7 @@ class VeroxaClient:
         if self._owns_client:
             self._http.close()
 
-    def __enter__(self) -> "VeroxaClient":
+    def __enter__(self) -> "RoxaClient":
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
@@ -185,12 +185,12 @@ class VeroxaClient:
                 detail = resp.text
             resp_tid = resp.headers.get("X-Trace-Id")
             if resp.status_code == 401:
-                raise VeroxaAuthError(401, str(detail), trace_id=resp_tid)
+                raise RoxaAuthError(401, str(detail), trace_id=resp_tid)
             if resp.status_code == 403:
-                raise VeroxaPermissionError(403, str(detail), trace_id=resp_tid)
+                raise RoxaPermissionError(403, str(detail), trace_id=resp_tid)
             if resp.status_code == 404:
-                raise VeroxaNotFoundError(404, str(detail), trace_id=resp_tid)
-            raise VeroxaAPIError(resp.status_code, str(detail), trace_id=resp_tid)
+                raise RoxaNotFoundError(404, str(detail), trace_id=resp_tid)
+            raise RoxaAPIError(resp.status_code, str(detail), trace_id=resp_tid)
         return resp
 
     # -- Core & KB ---------------------------------------------------------

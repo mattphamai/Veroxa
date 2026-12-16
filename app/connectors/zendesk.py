@@ -1,5 +1,5 @@
 """Zendesk-shaped ticket adapter — translates Zendesk v2 ticket/webhook
-payloads into Veroxa's governed workflow and back into Zendesk comment updates.
+payloads into Roxa's governed workflow and back into Zendesk comment updates.
 
 Safety contract (same pattern as GitHub and Slack connectors):
 - **Dry-run by default** (`ZENDESK_DRY_RUN=true`), and sticky dry-run whenever
@@ -110,7 +110,7 @@ def build_zendesk_update_payload(
     inbound: ZendeskInboundTicket,
     *,
     category: str,
-    veroxa_priority: str,
+    roxa_priority: str,
     draft: str,
     sources: list[str],
     public: bool,
@@ -119,9 +119,9 @@ def build_zendesk_update_payload(
     """Build a Zendesk REST v2 `{"ticket": {...}}` update body."""
     merged_tags = list(dict.fromkeys([
         *inbound.tags,
-        "veroxa_governed",
-        f"veroxa_{category}",
-        "veroxa_public_reply" if public else "veroxa_internal_note",
+        "roxa_governed",
+        f"roxa_{category}",
+        "roxa_public_reply" if public else "roxa_internal_note",
     ]))
     citation_footer = (
         f"\n\n---\nApproved KB sources: {', '.join(sources)}"
@@ -130,7 +130,7 @@ def build_zendesk_update_payload(
     return {
         "ticket": {
             "status": status_after,
-            "priority": _PRIORITY_MAP.get(veroxa_priority, "normal"),
+            "priority": _PRIORITY_MAP.get(roxa_priority, "normal"),
             "tags": merged_tags,
             "comment": {
                 "body": f"{draft}{citation_footer}",
@@ -210,7 +210,7 @@ class ZendeskClient:
 
 
 class ZendeskAdapter:
-    """Bridges inbound Zendesk tickets to Veroxa's support agent or domain packs."""
+    """Bridges inbound Zendesk tickets to Roxa's support agent or domain packs."""
 
     def __init__(
         self,
@@ -290,7 +290,7 @@ class ZendeskAdapter:
             zd_payload = build_zendesk_update_payload(
                 inbound,
                 category=agent_res.category,
-                veroxa_priority=agent_res.priority,
+                roxa_priority=agent_res.priority,
                 draft=agent_res.draft,
                 sources=agent_res.sources,
                 public=is_public,

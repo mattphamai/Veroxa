@@ -78,7 +78,7 @@ def test_gate_uses_the_harness_thresholds():
 
 @pytest.fixture()
 def eval_dir(tmp_path, monkeypatch):
-    monkeypatch.setenv("VEROXA_EVAL_DIR", str(tmp_path))
+    monkeypatch.setenv("ROXA_EVAL_DIR", str(tmp_path))
     return tmp_path
 
 
@@ -108,7 +108,7 @@ def test_cli_save_end_to_end(tmp_path):
     """The real harness, offline: `python -m evals.run --save` must
     exit 0 (gate green on the support golden set) and land one run in
     the store the API reads."""
-    env = {**os.environ, "VEROXA_EVAL_DIR": str(tmp_path)}
+    env = {**os.environ, "ROXA_EVAL_DIR": str(tmp_path)}
     proc = subprocess.run(
         [sys.executable, "-m", "evals.run", "--save"],
         cwd=PROJECT_ROOT, env=env, capture_output=True, text=True,

@@ -1,14 +1,14 @@
-# Veroxa Operations & Demo Runbook
+# Roxa Operations & Demo Runbook
 
-Step-by-step operational guide for starting, verifying, operating, and troubleshooting Veroxa locally or in Docker at `$0`.
+Step-by-step operational guide for starting, verifying, operating, and troubleshooting Roxa locally or in Docker at `$0`.
 
 ---
 
 ## 1. Port Map (Coexisting Cleanly on Host Machines)
 
-Stock `docker-compose.yml` exposes `:8000` (API) and `:5432` (Postgres + `pgvector`). When `docker-compose.override.yml` is present (so Veroxa never collides with another service on `:8000` / `:5432`):
-- **Veroxa API:** `http://localhost:8001` (OpenAPI docs at `http://localhost:8001/docs`)
-- **Veroxa Postgres + pgvector:** `localhost:5433` (`postgresql+psycopg://veroxa:veroxa@localhost:5433/veroxa`)
+Stock `docker-compose.yml` exposes `:8000` (API) and `:5432` (Postgres + `pgvector`). When `docker-compose.override.yml` is present (so Roxa never collides with another service on `:8000` / `:5432`):
+- **Roxa API:** `http://localhost:8001` (OpenAPI docs at `http://localhost:8001/docs`)
+- **Roxa Postgres + pgvector:** `localhost:5433` (`postgresql+psycopg://roxa:roxa@localhost:5433/roxa`)
 - Inside the Compose network, `app` talks to `db:5432` unchanged.
 
 Set `API=http://localhost:8001` (or `http://localhost:8000` without the override file) for all commands below.
@@ -22,7 +22,7 @@ Set `API=http://localhost:8001` (or `http://localhost:8000` without the override
    ```bash
    ollama pull gpt-oss:120b
    ```
-2. Start Veroxa:
+2. Start Roxa:
    ```bash
    docker compose up -d --build
    ```
@@ -38,7 +38,7 @@ Set `API=http://localhost:8001` (or `http://localhost:8000` without the override
    ```
 
 ### Path B — No-Local-Model Mode (Automatic Hosted Free-Tier Fallback)
-Veroxa runs and demos cleanly on a laptop or cloud VM **with no local LLM installed at all**. When Ollama is unreachable or has no model loaded, `app/routing.py` automatically falls through `LLM_FALLBACKS` (`gemini,groq`) at `$0`:
+Roxa runs and demos cleanly on a laptop or cloud VM **with no local LLM installed at all**. When Ollama is unreachable or has no model loaded, `app/routing.py` automatically falls through `LLM_FALLBACKS` (`gemini,groq`) at `$0`:
 1. Put a free AI Studio or Groq key (no credit card required) in `.env`:
    ```bash
    GEMINI_API_KEY=your_free_key
@@ -100,7 +100,7 @@ curl -s "$API/audit/verify"
 ./.venv/bin/python -m pytest -q
 
 # Full test suite including live Postgres + pgvector integration tests (169 passed)
-VEROXA_TEST_DATABASE_URL="postgresql+psycopg://veroxa:veroxa@localhost:5433/veroxa" \
+ROXA_TEST_DATABASE_URL="postgresql+psycopg://roxa:roxa@localhost:5433/roxa" \
   ./.venv/bin/python -m pytest -q
 
 # Offline 40-question eval regression gate (must keep recall@5 >= 0.90, MRR >= 0.70)
@@ -112,10 +112,10 @@ VEROXA_TEST_DATABASE_URL="postgresql+psycopg://veroxa:veroxa@localhost:5433/vero
 ## 5. Operational Troubleshooting
 
 - **Provider stuck in cooldown (`GET /routing` shows `cooldown_seconds_remaining > 0`):**
-  The circuit breaker tripped after a `429` or two consecutive `5xx`/connection errors so Veroxa stops hammering an unhealthy API and routes immediately to the next fallback. Cooldown expires automatically (`ROUTER_COOLDOWN_SECONDS`, default `30s`), or restart the container to clear in-memory health state.
+  The circuit breaker tripped after a `429` or two consecutive `5xx`/connection errors so Roxa stops hammering an unhealthy API and routes immediately to the next fallback. Cooldown expires automatically (`ROUTER_COOLDOWN_SECONDS`, default `30s`), or restart the container to clear in-memory health state.
 - **`Token budget reached` (`503`):**
   `ROUTER_TOKEN_BUDGET` cap was hit for the running process. Inspect `GET /usage`, raise `ROUTER_TOKEN_BUDGET` (or set `0` for unlimited), and restart.
 - **`GET /audit/verify` reports `"valid": false`:**
-  A line in `data/audit/audit.jsonl` (or `VEROXA_AUDIT_LOG`) was edited, deleted, or truncated at `broken_at_seq`. Quarantine the file for incident review before rotating to a fresh ledger path.
+  A line in `data/audit/audit.jsonl` (or `ROXA_AUDIT_LOG`) was edited, deleted, or truncated at `broken_at_seq`. Quarantine the file for incident review before rotating to a fresh ledger path.
 - **`pgvector` dimension mismatch in custom tests:**
   `FakeEmbedder()` defaults to `dim=1024` for higher offline hashing resolution in `InMemoryStore`, while `PostgresStore` uses `vector(384)` to match `all-MiniLM-L6-v2`. Always pass `FakeEmbedder(dim=384)` when testing `FakeEmbedder` directly against `PostgresStore` (see `tests/test_pgvector_integration.py`).

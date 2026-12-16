@@ -1,6 +1,6 @@
-# Deploying Veroxa on AWS (the Piece 6 cloud proof)
+# Deploying Roxa on AWS (the Piece 6 cloud proof)
 
-Goal: Veroxa running on a real cloud host, answering through **AWS
+Goal: Roxa running on a real cloud host, answering through **AWS
 Bedrock** (the `bedrock` provider), with **no API keys stored on the
 box** — the instance borrows its own IAM role credentials. Expected
 cost: the EC2 instance is free-tier eligible (t3.micro, 12 months);
@@ -33,13 +33,13 @@ purpose: the point is one real, understood deployment.
 }
 ```
 
-3. Name the role `veroxa-ec2-bedrock`.
+3. Name the role `roxa-ec2-bedrock`.
 
 ## 3. Launch the instance (EC2)
 
 1. **EC2 → Launch instance**: Amazon Linux 2023, **t3.micro**
    (free-tier eligible), 20 GB gp3 storage.
-2. IAM instance profile: `veroxa-ec2-bedrock`.
+2. IAM instance profile: `roxa-ec2-bedrock`.
 3. Security group: SSH (22) from **My IP** only; custom TCP **8000**
    from **My IP** only. Nothing public.
 4. Launch with your key pair and note the public DNS name.
@@ -54,7 +54,7 @@ sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-
   -o /usr/local/bin/docker-compose && sudo chmod +x /usr/local/bin/docker-compose
 
 git clone https://github.com/mattphamai/ai-engineer-portfolio.git
-cd ai-engineer-portfolio/Veroxa
+cd ai-engineer-portfolio/Roxa
 ```
 
 Borrow the instance role's temporary credentials (no keys on disk —
@@ -92,7 +92,7 @@ with a cited answer. From your Mac, the same call works at
 
 1. `docker-compose down -v` on the instance.
 2. **EC2 → Terminate instance.**
-3. **IAM → delete the `veroxa-ec2-bedrock` role** (optional; it has
+3. **IAM → delete the `roxa-ec2-bedrock` role** (optional; it has
    no keys and only works from an instance that no longer exists).
 
 ## Notes

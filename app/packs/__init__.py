@@ -1,4 +1,4 @@
-"""Governed domain packs built on the single Veroxa platform core."""
+"""Governed domain packs built on the single Roxa platform core."""
 from app.packs.registry import (
     PACK_SPECS,
     DomainPackSpec,

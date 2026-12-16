@@ -1,18 +1,18 @@
-"""Authentication and per-client scope enforcement for the Veroxa MCP server.
+"""Authentication and per-client scope enforcement for the Roxa MCP server.
 
-Supports both MCP transports without duplicating Veroxa's audit model:
+Supports both MCP transports without duplicating Roxa's audit model:
 - **Stdio transport**: credentials come from an explicit `auth_token` tool
-  argument or `VEROXA_MCP_CLIENT_TOKEN` in the client environment.
+  argument or `ROXA_MCP_CLIENT_TOKEN` in the client environment.
 - **HTTP / SSE ASGI transport**: `MCPAuthMiddleware` extracts `Authorization:
   Bearer <token>` or `X-MCP-Token`, rejects unauthenticated HTTP requests
   with `401`, and binds the verified `MCPPrincipal` into a `contextvars`
   slot read by every `@mcp.tool()` guard.
 
 Token configuration (environment / `Settings`):
-- Dev mode (both `VEROXA_MCP_API_KEY` and `VEROXA_MCP_TOKENS` empty): open,
-  matching `VEROXA_API_KEY` on the REST API, with a startup warning.
-- `VEROXA_MCP_API_KEY=<secret>`: single shared secret granting `read` + `write`.
-- `VEROXA_MCP_TOKENS="reader:sec1:read,ops:sec2:read+write"`: named clients
+- Dev mode (both `ROXA_MCP_API_KEY` and `ROXA_MCP_TOKENS` empty): open,
+  matching `ROXA_API_KEY` on the REST API, with a startup warning.
+- `ROXA_MCP_API_KEY=<secret>`: single shared secret granting `read` + `write`.
+- `ROXA_MCP_TOKENS="reader:sec1:read,ops:sec2:read+write"`: named clients
   with granular scopes (`read`, `write`, or explicit tool names like
   `search_kb`). Secrets are compared strictly with `hmac.compare_digest`.
 """
@@ -62,12 +62,12 @@ class _TokenRecord:
 
 
 _current_principal: contextvars.ContextVar[MCPPrincipal | None] = (
-    contextvars.ContextVar("veroxa_mcp_principal", default=None)
+    contextvars.ContextVar("roxa_mcp_principal", default=None)
 )
 
 
 def parse_scoped_tokens(raw: str) -> list[_TokenRecord]:
-    """Parse `client:secret:scope1+scope2,...` entries from VEROXA_MCP_TOKENS."""
+    """Parse `client:secret:scope1+scope2,...` entries from ROXA_MCP_TOKENS."""
     out: list[_TokenRecord] = []
     if not raw or not raw.strip():
         return out
@@ -78,13 +78,13 @@ def parse_scoped_tokens(raw: str) -> list[_TokenRecord]:
         parts = entry.split(":")
         if len(parts) != 3:
             raise ValueError(
-                f"Invalid VEROXA_MCP_TOKENS entry '{entry}'. "
+                f"Invalid ROXA_MCP_TOKENS entry '{entry}'. "
                 "Expected 'client_id:secret:scope1+scope2'."
             )
         client_id, secret, scope_str = (p.strip() for p in parts)
         if not client_id or not secret or not scope_str:
             raise ValueError(
-                f"Invalid VEROXA_MCP_TOKENS entry '{entry}': empty field."
+                f"Invalid ROXA_MCP_TOKENS entry '{entry}': empty field."
             )
         scopes = frozenset(s.strip() for s in scope_str.split("+") if s.strip())
         out.append(_TokenRecord(client_id=client_id, secret=secret,
@@ -113,8 +113,8 @@ class MCPAuthenticator:
         self.audit_log = audit_log or AuditLog.from_settings()
         if not self.enabled:
             log.warning(
-                "MCP auth is DISABLED (dev mode) — set VEROXA_MCP_API_KEY or "
-                "VEROXA_MCP_TOKENS to require client tokens."
+                "MCP auth is DISABLED (dev mode) — set ROXA_MCP_API_KEY or "
+                "ROXA_MCP_TOKENS to require client tokens."
             )
 
     @classmethod
@@ -140,7 +140,7 @@ class MCPAuthenticator:
         if not candidate:
             raise MCPAuthError(
                 "Missing MCP token. Pass `auth_token`, set "
-                "VEROXA_MCP_CLIENT_TOKEN, or send Authorization: Bearer <token>."
+                "ROXA_MCP_CLIENT_TOKEN, or send Authorization: Bearer <token>."
             )
         matched: _TokenRecord | None = None
         # Inspect every configured record so timing does not leak index early.
@@ -165,7 +165,7 @@ class MCPAuthenticator:
         ctx_principal = _current_principal.get()
         effective_token = (
             auth_token.strip()
-            or os.environ.get("VEROXA_MCP_CLIENT_TOKEN", "").strip()
+            or os.environ.get("ROXA_MCP_CLIENT_TOKEN", "").strip()
         )
         try:
             principal = (

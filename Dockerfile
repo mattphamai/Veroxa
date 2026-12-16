@@ -1,4 +1,4 @@
-# Veroxa API — Python 3.12 (project requires 3.11+)
+# Roxa API — Python 3.12 (project requires 3.11+)
 FROM python:3.12-slim
 
 WORKDIR /app
@@ -11,7 +11,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
-COPY veroxa_sdk ./veroxa_sdk
+COPY roxa_sdk ./roxa_sdk
 COPY mcp_server ./mcp_server
 COPY evals ./evals
 COPY data ./data

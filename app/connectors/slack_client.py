@@ -1,4 +1,4 @@
-"""Slack connector — the second business system Veroxa talks to,
+"""Slack connector — the second business system Roxa talks to,
 after GitHub Issues. Same safety pattern as the GitHub client:
 
 - **Dry-run by default**: posts are recorded and returned, never sent.

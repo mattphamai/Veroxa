@@ -67,7 +67,7 @@ def load_golden(path: Path) -> list[dict]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run the Veroxa eval harness")
+    parser = argparse.ArgumentParser(description="Run the Roxa eval harness")
     parser.add_argument("--judge", action="store_true",
                         help="Also run LLM-as-judge faithfulness (needs a "
                              "configured provider; skipped gracefully without)")
@@ -83,7 +83,7 @@ def main() -> int:
                         help="Write the run's results as JSON to this path")
     parser.add_argument("--save", action="store_true",
                         help="Also save the run into the eval store "
-                             "(evals/history/, or VEROXA_EVAL_DIR) so it "
+                             "(evals/history/, or ROXA_EVAL_DIR) so it "
                              "can be reviewed later via GET /evals")
     args = parser.parse_args()
 

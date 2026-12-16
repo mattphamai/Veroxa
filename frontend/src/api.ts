@@ -1,4 +1,4 @@
-// Typed client for the Veroxa API. Shapes mirror app/rag.py
+// Typed client for the Roxa API. Shapes mirror app/rag.py
 // (AskResponse) and the /agent/tickets response in app/main.py.
 
 const API_BASE: string = import.meta.env.VITE_API_BASE ?? "";

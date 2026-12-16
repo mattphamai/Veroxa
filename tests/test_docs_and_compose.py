@@ -59,7 +59,7 @@ def test_golden_set_and_docker_compose_integrity():
     assert len(golden_lines) == 40
 
     dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert "COPY veroxa_sdk ./veroxa_sdk" in dockerfile
+    assert "COPY roxa_sdk ./roxa_sdk" in dockerfile
 
     compose = (PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     for var in (
@@ -68,6 +68,6 @@ def test_golden_set_and_docker_compose_integrity():
         "GEMINI_MODEL",
         "TRACE_ENABLED",
         "ZENDESK_DRY_RUN",
-        "VEROXA_MCP_API_KEY",
+        "ROXA_MCP_API_KEY",
     ):
         assert var in compose

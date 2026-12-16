@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// The dev server proxies API calls to the Veroxa backend on :8000,
+// The dev server proxies API calls to the Roxa backend on :8000,
 // so the browser app and the API behave like one origin while
 // developing. A production build talks to VITE_API_BASE instead.
 export default defineConfig({

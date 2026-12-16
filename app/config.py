@@ -1,4 +1,4 @@
-"""Environment-driven configuration. Everything Veroxa needs is read from
+"""Environment-driven configuration. Everything Roxa needs is read from
 environment variables (see .env.example). No paid services anywhere: the LLM
 providers are free tiers, the database is Postgres, and all models run
 locally.
@@ -37,7 +37,7 @@ def _env_float(name: str, default: float) -> float:
 @dataclass
 class Settings:
     # Data
-    database_url: str = "postgresql+psycopg://veroxa:veroxa@localhost:5432/veroxa"
+    database_url: str = "postgresql+psycopg://roxa:roxa@localhost:5432/roxa"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_dim: int = 384
 
@@ -61,9 +61,9 @@ class Settings:
     ollama_model: str = "gpt-oss:120b"
 
     # App security / limits
-    api_key: str = ""  # VEROXA_API_KEY; empty = auth disabled (dev mode)
-    mcp_api_key: str = ""  # VEROXA_MCP_API_KEY; shared secret for MCP tools
-    mcp_tokens: str = ""  # VEROXA_MCP_TOKENS; "client:secret:scope1+scope2,..."
+    api_key: str = ""  # ROXA_API_KEY; empty = auth disabled (dev mode)
+    mcp_api_key: str = ""  # ROXA_MCP_API_KEY; shared secret for MCP tools
+    mcp_tokens: str = ""  # ROXA_MCP_TOKENS; "client:secret:scope1+scope2,..."
     rate_limit_per_min: int = 120
 
     # Caching (M5) — /ask answers, exact + semantic; cleared on ingest
@@ -112,7 +112,7 @@ class Settings:
         return cls(
             database_url=_env(
                 "DATABASE_URL",
-                "postgresql+psycopg://veroxa:veroxa@localhost:5432/veroxa",
+                "postgresql+psycopg://roxa:roxa@localhost:5432/roxa",
             ),
             embedding_model=_env(
                 "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
@@ -135,9 +135,9 @@ class Settings:
             anthropic_model=_env("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
             ollama_host=_env("OLLAMA_HOST", "http://localhost:11434"),
             ollama_model=_env("OLLAMA_MODEL", "gpt-oss:120b"),
-            api_key=_env("VEROXA_API_KEY"),
-            mcp_api_key=_env("VEROXA_MCP_API_KEY"),
-            mcp_tokens=_env("VEROXA_MCP_TOKENS"),
+            api_key=_env("ROXA_API_KEY"),
+            mcp_api_key=_env("ROXA_MCP_API_KEY"),
+            mcp_tokens=_env("ROXA_MCP_TOKENS"),
             rate_limit_per_min=_env_int("RATE_LIMIT_PER_MIN", 120),
             cache_enabled=_env_bool("CACHE_ENABLED", True),
             cache_ttl_seconds=_env_int("CACHE_TTL_SECONDS", 300),
@@ -150,7 +150,7 @@ class Settings:
             langfuse_public_key=_env("LANGFUSE_PUBLIC_KEY"),
             langfuse_secret_key=_env("LANGFUSE_SECRET_KEY"),
             langfuse_host=_env("LANGFUSE_HOST", "https://cloud.langfuse.com"),
-            audit_log_path=_env("VEROXA_AUDIT_LOG"),
+            audit_log_path=_env("ROXA_AUDIT_LOG"),
             voice_stt_provider=_env("VOICE_STT_PROVIDER", "auto").lower(),
             github_token=_env("GITHUB_TOKEN"),
             github_repo=_env("GITHUB_REPO"),

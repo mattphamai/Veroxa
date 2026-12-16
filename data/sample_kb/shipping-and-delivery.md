@@ -1,6 +1,6 @@
 # Shipping and delivery for hardware orders
 
-Veroxa sells a small range of physical hardware (desk phones and conference
+Roxa sells a small range of physical hardware (desk phones and conference
 speaker kits) through the online store. This article covers processing times,
 delivery options, tracking, and what to do when an order goes wrong.
 

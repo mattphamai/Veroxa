@@ -1,6 +1,6 @@
-# Veroxa Architecture
+# Roxa Architecture
 
-Veroxa is a single governed agent platform built around one rule: **every domain pack, interface, and agent workflow runs through the same evidence gate, model router, scoped tool runner, trace collector, and hash-chained audit ledger.**
+Roxa is a single governed agent platform built around one rule: **every domain pack, interface, and agent workflow runs through the same evidence gate, model router, scoped tool runner, trace collector, and hash-chained audit ledger.**
 
 ## System Overview
 
@@ -8,7 +8,7 @@ Veroxa is a single governed agent platform built around one rule: **every domain
 flowchart TB
     subgraph Clients["Clients & Entry Surfaces"]
         UI["React Support Console (frontend/)"]
-        SDK["Python SDK (veroxa_sdk/)"]
+        SDK["Python SDK (roxa_sdk/)"]
         ZD["Zendesk v2 Webhook (/adapters/zendesk/webhook)"]
         VOICE["Voice Interface (/voice/ask: Whisper STT + WAV TTS)"]
         MCP["MCP Clients (mcp_server/: stdio & Bearer SSE)"]
@@ -114,5 +114,5 @@ sequenceDiagram
 | Governed Agents | `app/rag.py`, `app/agent/agent.py`, `app/agent/graph_agent.py`, `app/agent/research.py`, `app/agent/multi.py` | Citation-first RAG with refusal floor, hand-rolled & LangGraph support-ops twins, multi-subquestion research, 4-role compliance-gated multi-agent workflow |
 | Domain Packs | `app/packs/`, `data/packs/{hospital,banking,music,media}/` | Industry corpora, refusal thresholds, system prompts, categories, and isolated dry-run tools on the shared core |
 | Tool Governance & Audit | `app/tools.py`, `app/audit.py`, `app/tracing.py` | Code-enforced per-agent allowlists + mutation approval checks, SHA-256 hash-chained JSONL audit log, nested `contextvars` spans + opt-in Langfuse |
-| Connectors, Voice & SDK | `app/connectors/`, `mcp_server/`, `app/voice.py`, `veroxa_sdk/` | GitHub, Slack, and Zendesk v2 connectors (sticky dry-run), token-authenticated FastMCP server, `$0` Whisper/WAV voice pipeline, typed `httpx` Python SDK |
+| Connectors, Voice & SDK | `app/connectors/`, `mcp_server/`, `app/voice.py`, `roxa_sdk/` | GitHub, Slack, and Zendesk v2 connectors (sticky dry-run), token-authenticated FastMCP server, `$0` Whisper/WAV voice pipeline, typed `httpx` Python SDK |
 | Evaluation & CI | `evals/`, `.github/workflows/ci.yml` | 40-question golden set, `recall@5 >= 0.90` and `MRR >= 0.70` CI gate, opposing-engine LLM judge, DeepEval runner, persistent run store + HTML review dashboard |

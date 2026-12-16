@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Veroxa — one-shot setup for Matt's Mac.
+# Roxa — one-shot setup for Matt's Mac.
 # Run from the project folder:   bash scripts/setup_mac.sh
 # It is safe to re-run: every step is idempotent.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "==> Veroxa setup starting in: $(pwd)"
+echo "==> Roxa setup starting in: $(pwd)"
 
 # 1) Python 3.11+ check -------------------------------------------------------
 if ! command -v python3 >/dev/null 2>&1; then
@@ -24,7 +24,7 @@ if command -v docker >/dev/null 2>&1; then
   echo "==> Docker found."
   DOCKER_OK=1
 else
-  echo "WARNING: Docker not found. Veroxa will still run (in-memory store),"
+  echo "WARNING: Docker not found. Roxa will still run (in-memory store),"
   echo "         but for the real Postgres + pgvector database install Docker"
   echo "         Desktop from https://www.docker.com/products/docker-desktop/"
   DOCKER_OK=0

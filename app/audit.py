@@ -99,7 +99,7 @@ class AuditLog:
     @classmethod
     def from_settings(cls, settings=None) -> "AuditLog":
         configured = getattr(settings, "audit_log_path", "") if settings else ""
-        env_path = os.environ.get("VEROXA_AUDIT_LOG", "").strip()
+        env_path = os.environ.get("ROXA_AUDIT_LOG", "").strip()
         return cls(configured or env_path or DEFAULT_AUDIT_PATH)
 
     def _tail_state_unlocked(self) -> tuple[int, str]:

@@ -158,7 +158,7 @@ function TicketPanel() {
 export default function App() {
   return (
     <main className="app">
-      <h1>Veroxa — Support Console</h1>
+      <h1>Roxa — Support Console</h1>
       <p className="sub">
         Citation-first answers from the knowledge base, and the support-ops
         agent with its human approval gate. Running on the local engine.

@@ -1,4 +1,4 @@
-# Veroxa — dependencies. Everything here is free/open-source ($0 stack).
+# Roxa — dependencies. Everything here is free/open-source ($0 stack).
 # Core API
 fastapi>=0.115,<1.0
 uvicorn>=0.30,<1.0
@@ -18,7 +18,7 @@ sentence-transformers>=3.0,<4.0
 mcp>=1.0,<2.0
 langgraph>=1.0,<2.0
 
-# Tracing (optional — lazily imported; Veroxa runs fine without keys,
+# Tracing (optional — lazily imported; Roxa runs fine without keys,
 # and app/tracing.py no-ops if the package or keys are absent)
 langfuse>=2.0,<3.0
 

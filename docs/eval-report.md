@@ -1,4 +1,4 @@
-# Veroxa Evaluation Report
+# Roxa Evaluation Report
 
 This report documents the exact evaluation dataset, model/storage settings, measured scores, and **unfiltered failure modes** recorded in this repository (`evals/golden.jsonl`, `evals/results-local.json`, `evals/results-hosted.json`, and the offline CI gate). Nothing here is cherry-picked.
 
@@ -25,7 +25,7 @@ This report documents the exact evaluation dataset, model/storage settings, meas
 
 ## 2. Recorded Configurations & Release Gate Thresholds
 
-CI (`Veroxa/.github/workflows/ci.yml`) and `evals/run.py` enforce hard regression gates:
+CI (`Roxa/.github/workflows/ci.yml`) and `evals/run.py` enforce hard regression gates:
 - **`recall@5 >= 0.90`**
 - **`MRR >= 0.70`**
 - Evidence refusal floor: `ASK_MIN_COSINE = 0.20`, `TOP_K = 5`, `RERANK_ENABLED = false`.

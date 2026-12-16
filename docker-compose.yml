@@ -1,22 +1,22 @@
-# Veroxa — full stack: Postgres+pgvector and the API.
+# Roxa — full stack: Postgres+pgvector and the API.
 #   docker compose up --build
 # API on http://localhost:8000  (docs at /docs), DB on localhost:5432.
 services:
   db:
     image: pgvector/pgvector:pg17
     environment:
-      POSTGRES_USER: veroxa
-      POSTGRES_PASSWORD: veroxa
-      POSTGRES_DB: veroxa
+      POSTGRES_USER: roxa
+      POSTGRES_PASSWORD: roxa
+      POSTGRES_DB: roxa
     ports:
       - "5432:5432"
     volumes:
-      - veroxa_pgdata:/var/lib/postgresql/data
+      - roxa_pgdata:/var/lib/postgresql/data
       # Enables the pgvector extension on first start (app/db.py also does
       # this idempotently for non-Docker setups).
       - ./db/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U veroxa -d veroxa"]
+      test: ["CMD-SHELL", "pg_isready -U roxa -d roxa"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -24,7 +24,7 @@ services:
   app:
     build: .
     environment:
-      DATABASE_URL: postgresql+psycopg://veroxa:veroxa@db:5432/veroxa
+      DATABASE_URL: postgresql+psycopg://roxa:roxa@db:5432/roxa
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       LLM_FALLBACKS: ${LLM_FALLBACKS:-gemini,groq}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -35,9 +35,9 @@ services:
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-5}
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gpt-oss:120b}
-      VEROXA_API_KEY: ${VEROXA_API_KEY:-}
-      VEROXA_MCP_API_KEY: ${VEROXA_MCP_API_KEY:-}
-      VEROXA_MCP_TOKENS: ${VEROXA_MCP_TOKENS:-}
+      ROXA_API_KEY: ${ROXA_API_KEY:-}
+      ROXA_MCP_API_KEY: ${ROXA_MCP_API_KEY:-}
+      ROXA_MCP_TOKENS: ${ROXA_MCP_TOKENS:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GITHUB_REPO: ${GITHUB_REPO:-}
       SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
@@ -62,4 +62,4 @@ services:
       - "host.docker.internal:host-gateway"
 
 volumes:
-  veroxa_pgdata:
+  roxa_pgdata:

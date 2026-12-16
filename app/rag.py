@@ -23,7 +23,7 @@ REFUSAL_MESSAGE = (
 )
 
 _SYSTEM = (
-    "You are Veroxa, a support assistant. Answer ONLY from the numbered "
+    "You are Roxa, a support assistant. Answer ONLY from the numbered "
     "sources provided. Cite every factual claim with its source number in "
     "square brackets, e.g. [1]. If the sources do not contain the answer, "
     "say you don't know. Never invent policies, prices, or timeframes."

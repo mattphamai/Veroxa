@@ -1,6 +1,6 @@
 """Governed voice mode ($0 stack) — STT + RAG refusal/citations + WAV TTS.
 
-Voice is an interface over Veroxa's governed RAG core, never a side channel
+Voice is an interface over Roxa's governed RAG core, never a side channel
 around it:
 1. Audio input (`audio_wav_base64`) is transcribed through a pluggable STT
    adapter:
@@ -8,7 +8,7 @@ around it:
      `httpx` multipart upload — $0, no credit card, reusing `GROQ_API_KEY`.
    - `fake` (default when `GROQ_API_KEY` is absent): deterministic offline WAV
      inspector (`wave` stdlib) that validates real RIFF/WAV framing, measures
-     sample rate and duration, and extracts an embedded `VEROXA_TRANSCRIPT:`
+     sample rate and duration, and extracts an embedded `ROXA_TRANSCRIPT:`
      cue chunk (or uses a caller-provided transcript).
 2. The transcript runs through the exact same `rag.ask` / domain-pack RAG
    pipeline — same `min_cosine` refusal gate, same `[n]` citation extraction.
@@ -39,7 +39,7 @@ from app.retrieval.search import HybridSearcher
 from app.tracing import start_span
 
 _GROQ_STT_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
-_TRANSCRIPT_TAG = b"VEROXA_TRANSCRIPT:"
+_TRANSCRIPT_TAG = b"ROXA_TRANSCRIPT:"
 
 
 class VoiceInputError(ValueError):

@@ -1,4 +1,4 @@
-"""Veroxa — AI Support Operations Platform (FastAPI app).
+"""Roxa — AI Support Operations Platform (FastAPI app).
 
 Layers:
   1. Knowledge core  — POST /ingest, GET /search   (ingestion + retrieval)
@@ -173,7 +173,7 @@ def create_app(settings: Settings | None = None,
     settings = settings or Settings.from_env()
 
     if store is None:
-        if os.environ.get("VEROXA_STORE", "").lower() == "memory":
+        if os.environ.get("ROXA_STORE", "").lower() == "memory":
             store = InMemoryStore()
         else:
             try:
@@ -182,11 +182,11 @@ def create_app(settings: Settings | None = None,
             except Exception as exc:  # no DB reachable (local dev/tests)
                 log.warning(
                     "Postgres unavailable (%s); falling back to in-memory "
-                    "store. Set VEROXA_STORE=memory to silence this.", exc,
+                    "store. Set ROXA_STORE=memory to silence this.", exc,
                 )
                 store = InMemoryStore()
     if embedder is None:
-        embedder = (FakeEmbedder() if os.environ.get("VEROXA_EMBEDDER") == "fake"
+        embedder = (FakeEmbedder() if os.environ.get("ROXA_EMBEDDER") == "fake"
                     else get_embedder(settings))
 
     searcher = HybridSearcher(
@@ -233,11 +233,11 @@ def create_app(settings: Settings | None = None,
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        log.info("Veroxa starting (provider=%s, chunks=%d)",
+        log.info("Roxa starting (provider=%s, chunks=%d)",
                  settings.llm_provider, store.count())
         yield
 
-    app = FastAPI(title="Veroxa — AI Support Operations Platform",
+    app = FastAPI(title="Roxa — AI Support Operations Platform",
                   version="1.0.0", lifespan=lifespan)
     app.add_middleware(RateLimitMiddleware,
                        limit_per_min=settings.rate_limit_per_min)
@@ -877,7 +877,7 @@ def create_app(settings: Settings | None = None,
         x_zendesk_webhook_signature: str | None = Header(default=None),
         x_zendesk_webhook_signature_timestamp: str | None = Header(default=None),
     ) -> dict:
-        """Accept a Zendesk v2 ticket webhook payload, run Veroxa's governed
+        """Accept a Zendesk v2 ticket webhook payload, run Roxa's governed
         draft/approval workflow, and stage or send a Zendesk ticket update."""
         raw_body = await request.body()
         try:

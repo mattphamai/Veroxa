@@ -1,6 +1,6 @@
 # Creating and managing API keys
 
-API keys authenticate your applications with the Veroxa API. Treat a key like
+API keys authenticate your applications with the Roxa API. Treat a key like
 a password: anyone who has it can act as your account through the API.
 
 ## Create an API key

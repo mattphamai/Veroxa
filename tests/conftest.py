@@ -1,4 +1,4 @@
-"""Shared fixtures: a full Veroxa app wired to fakes — no network, no API
+"""Shared fixtures: a full Roxa app wired to fakes — no network, no API
 keys, no model downloads, no Postgres."""
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ KB_DIR = PROJECT_ROOT / "data" / "sample_kb"
 
 @pytest.fixture(autouse=True)
 def _isolated_audit_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("VEROXA_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
+    monkeypatch.setenv("ROXA_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
 
 
 @pytest.fixture()

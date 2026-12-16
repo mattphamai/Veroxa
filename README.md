@@ -1,6 +1,6 @@
-# Veroxa — Governed Agent Platform for High-Stakes Operations
+# Roxa — Governed Agent Platform for High-Stakes Operations
 
-Veroxa is a **$0 governed AI agent platform** for workflows where hallucinating policies or firing unscoped tools is unacceptable: **every agent answers strictly from approved documents with `[n]` citations, refuses when evidence falls below threshold, executes only per-agent scoped tools behind explicit human approval, leaves an end-to-end runtime trace plus a SHA-256 hash-chained audit trail, and ships through automated evaluation regression gates.**
+Roxa is a **$0 governed AI agent platform** for workflows where hallucinating policies or firing unscoped tools is unacceptable: **every agent answers strictly from approved documents with `[n]` citations, refuses when evidence falls below threshold, executes only per-agent scoped tools behind explicit human approval, leaves an end-to-end runtime trace plus a SHA-256 hash-chained audit trail, and ships through automated evaluation regression gates.**
 
 Built as one platform core powering five domain packs (**SaaS Support Ops**, **Hospital Operations**, **Retail Banking & Reg E Disputes**, **Music Rights & Sync**, and **Media & Broadcast Production**) with zero paid services or credit cards required.
 
@@ -51,21 +51,21 @@ Detailed reference with honest scope boundaries: [docs/capabilities.md](docs/cap
 - **End-to-End Tracing (`app/tracing.py`, `GET /traces`):** Propagates `X-Trace-Id` and nested `contextvars` spans across retrieval, reranking, router fallbacks, and agent stages into a built-in `$0` ring buffer (`GET /traces/{trace_id}`), plus opt-in Langfuse export when keys are set.
 - **Tamper-Evident Agent Audit Log (`app/audit.py`, `GET /audit`, `GET /audit/verify`):** Appends every agent decision, actor identity (`X-Actor`), evidence source list, approval verdict, and tool call/denial to a disk JSONL ledger chained with SHA-256 (`prev_hash -> entry_hash`) so post-hoc edits or deletions fail `GET /audit/verify`.
 - **Code-Enforced Tool Scoping (`app/tools.py`, `GET /tools`):** Wraps tools in `ScopedToolRunner` paired with per-agent `AgentToolPolicy` allowlists. Out-of-scope calls and unapproved mutating calls raise `ToolPermissionError` (`403`) in Python code before touching any connector and log `tool_denied` to the audit trail.
-- **Authenticated MCP Server (`mcp_server/`):** Exposes `search_kb`, `get_ticket_draft`, `list_slack_channels`, and `post_support_update` over FastMCP (stdio and ASGI SSE) guarded by constant-time `hmac.compare_digest` secrets and per-client `read`/`write` scopes (`VEROXA_MCP_API_KEY`, `VEROXA_MCP_TOKENS`).
+- **Authenticated MCP Server (`mcp_server/`):** Exposes `search_kb`, `get_ticket_draft`, `list_slack_channels`, and `post_support_update` over FastMCP (stdio and ASGI SSE) guarded by constant-time `hmac.compare_digest` secrets and per-client `read`/`write` scopes (`ROXA_MCP_API_KEY`, `ROXA_MCP_TOKENS`).
 - **Five Governed Domain Packs (`app/packs/`, `GET /packs`):** Runs **Support**, **Hospital** (intake, discharge, HIPAA ROI, PPE), **Banking** (Reg E disputes, Fedwire cutoffs/callbacks, card freeze, overdraft grace), **Music** (sync licensing, split sheets/royalties, 24-bit/48 kHz stems, sample/AI voice rules), and **Media** (EBU R128/ATSC loudness, archival rights, `.vtt` keynote captions, `.json` cue sheets) on the exact same platform core with cross-pack tool isolation.
 - **Research Agent Mode (`app/agent/research.py`, `POST /agent/research`):** Splits multi-part questions into standalone sub-questions under a read-only `kb.search` scope, retrieves per sub-question across documents, cites covered findings, and explicitly lists uncovered sub-questions (`gaps`) instead of guessing.
 - **Multi-Agent Mode (`app/agent/multi.py`, `POST /agent/multi`):** Enforces separation of duties across four scoped specialists (`triage_specialist`, `evidence_researcher`, `compliance_reviewer`, `action_executor`). `compliance_reviewer` verifies citation bounds and policy rules and can veto execution (`blocked_by_compliance`) even when `approve=true`.
 - **Voice Mode (`app/voice.py`, `POST /voice/ask`):** `$0` audio/transcript interface pairing Groq's free-tier Whisper STT (plus offline RIFF/WAV inspection) with governed RAG, natural spoken citation attribution (`"According to refunds: ..."`), and zero-dependency 16 kHz PCM WAV synthesis.
-- **Python SDK (`veroxa_sdk/`) & Zendesk v2 Adapter (`app/connectors/zendesk.py`):** Typed zero-extra-dependency `VeroxaClient` over `httpx`, plus `POST /adapters/zendesk/webhook` (HMAC signature verification, private internal notes by default, customer-public replies only when approved + backed by KB evidence).
+- **Python SDK (`roxa_sdk/`) & Zendesk v2 Adapter (`app/connectors/zendesk.py`):** Typed zero-extra-dependency `RoxaClient` over `httpx`, plus `POST /adapters/zendesk/webhook` (HMAC signature verification, private internal notes by default, customer-public replies only when approved + backed by KB evidence).
 - **Eval Harness, Storage & Dashboard (`evals/`):** 40-question golden dataset gating CI at `recall@5 >= 0.90` and `MRR >= 0.70`, persistent run history (`--save`), and an HTML review page (`GET /evals/dashboard`).
 
 ---
 
 ## Two First-Class Execution Paths (Both `$0`, Both Proven)
 
-Veroxa is **local-first** when you have a local model, and **zero-local-setup** when you don't. Provider selection is purely environment configuration (`LLM_PROVIDER` + `LLM_FALLBACKS`).
+Roxa is **local-first** when you have a local model, and **zero-local-setup** when you don't. Provider selection is purely environment configuration (`LLM_PROVIDER` + `LLM_FALLBACKS`).
 
-*(Note: stock `docker-compose.yml` maps `:8000`/`:5432`; with `docker-compose.override.yml` present alongside sibling local apps, Veroxa maps to **`http://localhost:8001`** and Postgres to **`:5433`**.)*
+*(Note: stock `docker-compose.yml` maps `:8000`/`:5432`; with `docker-compose.override.yml` present alongside sibling local apps, Roxa maps to **`http://localhost:8001`** and Postgres to **`:5433`**.)*
 
 ### Path 1 — Local-First Lane (Ollama on Host, Zero Data Leaves Machine)
 
@@ -105,20 +105,20 @@ Inspecting `GET /traces/{X-Trace-Id}` on that call shows `provider.ollama` faili
 ## Python SDK Quick Example
 
 ```python
-from veroxa_sdk import VeroxaClient
+from roxa_sdk import RoxaClient
 
-with VeroxaClient("http://localhost:8001", actor="ops-cli") as veroxa:
-    ans = veroxa.ask("What is my Regulation E debit dispute liability?", pack="banking")
+with RoxaClient("http://localhost:8001", actor="ops-cli") as roxa:
+    ans = roxa.ask("What is my Regulation E debit dispute liability?", pack="banking")
     print(ans.answer, [c.source for c in ans.citations], ans.trace_id)
 
-    ticket = veroxa.submit_ticket(
+    ticket = roxa.submit_ticket(
         "Unauthorized $420 debit charge",
         "Card still in possession, noticed on statement today.",
         pack="banking",
         approve=False,  # stages cited draft; never executes mutating tool without True
     )
     assert ticket.status == "awaiting_approval"
-    assert veroxa.verify_audit()["valid"] is True
+    assert roxa.verify_audit()["valid"] is True
 ```
 
 ---
@@ -171,7 +171,7 @@ Full methodology, model/settings table, and unfiltered failure analysis: [docs/e
 ./.venv/bin/python -m pytest -q    # 164 passed, 5 skipped
 
 # Full suite including live Postgres + pgvector integration tests
-VEROXA_TEST_DATABASE_URL="postgresql+psycopg://veroxa:veroxa@localhost:5433/veroxa" \
+ROXA_TEST_DATABASE_URL="postgresql+psycopg://roxa:roxa@localhost:5433/roxa" \
   ./.venv/bin/python -m pytest -q  # 169 passed
 ```
 

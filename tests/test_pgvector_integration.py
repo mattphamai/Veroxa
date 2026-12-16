@@ -1,5 +1,5 @@
 """Integration tests for the real Postgres + pgvector path — Piece 1 of the
-Veroxa v2 upgrade.
+Roxa v2 upgrade.
 
 Everything else in this test suite runs on fakes (InMemoryStore,
 FakeEmbedder). These tests prove the claims the README makes about the
@@ -16,7 +16,7 @@ production storage path:
 
 Requirements: a reachable Postgres with the pgvector image running, e.g.
 `docker compose up -d db` from the repo root. The connection URL comes
-from VEROXA_TEST_DATABASE_URL, defaulting to the compose database on
+from ROXA_TEST_DATABASE_URL, defaulting to the compose database on
 localhost. If Postgres is unreachable, every test here SKIPS, so the
 normal offline run stays green.
 
@@ -37,8 +37,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 DATABASE_URL = os.environ.get(
-    "VEROXA_TEST_DATABASE_URL",
-    "postgresql+psycopg://veroxa:veroxa@localhost:5432/veroxa",
+    "ROXA_TEST_DATABASE_URL",
+    "postgresql+psycopg://roxa:roxa@localhost:5432/roxa",
 )
 KB_DIR = PROJECT_ROOT / "data" / "sample_kb"
 EMBEDDING_DIM = 384

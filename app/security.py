@@ -1,7 +1,7 @@
 """API-key auth: a single shared key in the X-API-Key header.
 
 Deliberately simple (this is a portfolio v1, not a bank) — but real: when
-VEROXA_API_KEY is set, every non-health endpoint requires it. When it is
+ROXA_API_KEY is set, every non-health endpoint requires it. When it is
 unset, auth is disabled for local development and a warning is logged.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ log = get_logger(__name__)
 def make_api_key_dependency(settings: Settings):
     if not settings.api_key:
         log.warning(
-            "VEROXA_API_KEY is not set — API auth is DISABLED (dev mode)."
+            "ROXA_API_KEY is not set — API auth is DISABLED (dev mode)."
         )
 
     def require_api_key(x_api_key: str | None = Header(default=None)) -> None:

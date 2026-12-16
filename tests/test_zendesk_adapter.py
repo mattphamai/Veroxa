@@ -12,7 +12,7 @@ from app.connectors.zendesk import (
     compute_zendesk_signature,
 )
 from app.main import create_app
-from veroxa_sdk import VeroxaClient
+from roxa_sdk import RoxaClient
 
 
 def test_zendesk_unapproved_stages_internal_note_and_takes_no_action(client):
@@ -35,12 +35,12 @@ def test_zendesk_unapproved_stages_internal_note_and_takes_no_action(client):
     zd = body["zendesk_update"]["ticket"]
     assert zd["priority"] == "urgent"
     assert zd["comment"]["public"] is False  # strictly internal note!
-    assert "veroxa_internal_note" in zd["tags"]
+    assert "roxa_internal_note" in zd["tags"]
     assert "billing-and-invoices.md" in zd["comment"]["body"]
 
 
 def test_zendesk_approved_internal_vs_public_reply_and_sdk_helper(client):
-    sdk = VeroxaClient(actor="zd-supervisor", http_client=client)
+    sdk = RoxaClient(actor="zd-supervisor", http_client=client)
 
     # 1. Approved with default public_reply=False -> acts as internal note
     internal = sdk.zendesk_webhook(
@@ -66,7 +66,7 @@ def test_zendesk_approved_internal_vs_public_reply_and_sdk_helper(client):
     assert pub["status"] == "acted"
     assert pub["pack"] == "banking"
     assert pub["zendesk_update"]["ticket"]["comment"]["public"] is True
-    assert "veroxa_public_reply" in pub["zendesk_update"]["ticket"]["tags"]
+    assert "roxa_public_reply" in pub["zendesk_update"]["ticket"]["tags"]
 
 
 def test_zendesk_client_sticky_dry_run_and_mocked_live_put(monkeypatch):

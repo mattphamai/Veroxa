@@ -8,7 +8,7 @@ and where to find invoices for your records.
 Paid plans are billed monthly or annually, depending on the option you chose at
 checkout. Your billing date is the day of the month you first subscribed. Annual
 plans are charged once per year on the anniversary of your start date. All
-charges appear on your statement as **VEROXA\*SUBSCRIPTION**.
+charges appear on your statement as **ROXA\*SUBSCRIPTION**.
 
 ## Update your payment method
 

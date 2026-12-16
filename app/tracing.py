@@ -1,6 +1,6 @@
 """End-to-end request tracing — built-in in-memory span trees + optional Langfuse.
 
-Every request through Veroxa (RAG answers, hybrid search, summarization,
+Every request through Roxa (RAG answers, hybrid search, summarization,
 structured classification, and the support-ops agent loop/graph) produces
 one trace made of nested, timed spans:
 
@@ -300,7 +300,7 @@ class _ActiveTrace:
 
 
 _active_trace: contextvars.ContextVar[_ActiveTrace | None] = (
-    contextvars.ContextVar("veroxa_active_trace", default=None)
+    contextvars.ContextVar("roxa_active_trace", default=None)
 )
 
 
