@@ -1,0 +1,28 @@
+# Roxa v2 Backend — Python 3.12 + FastAPI
+# Core API & Validation
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+pydantic>=2.7,<3.0
+httpx>=0.27,<1.0
+PyJWT>=2.8,<3.0
+
+# Relational DB, Vector Search & Real-Time Cache
+sqlalchemy[asyncio]>=2.0,<3.0
+psycopg[binary]>=3.1,<4.0
+aiosqlite>=0.20,<1.0
+qdrant-client>=1.10,<2.0
+redis>=5.0,<6.0
+
+# Embeddings & Multi-Agent Orchestration
+sentence-transformers>=3.0,<4.0
+langgraph>=1.0,<2.0
+
+# OpenTelemetry Observability
+opentelemetry-api>=1.25,<2.0
+opentelemetry-sdk>=1.25,<2.0
+opentelemetry-instrumentation-fastapi>=0.46b0
+
+# Testing & Linting
+pytest>=8.0,<9.0
+pytest-asyncio>=0.24,<1.0
+ruff>=0.6,<1.0

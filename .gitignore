@@ -1,8 +1,24 @@
-.DS_Store
-.env
-.venv/
-.venv-deepeval/
+# Python
 __pycache__/
 *.py[cod]
+*$py.class
+.venv/
+venv/
 .pytest_cache/
-LocalGuide/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Env & Local Artifacts
+.env
+.env.local
+.DS_Store
+evals/history/*.json
+evals/latest_benchmark.md
+*.db
+backend/data/

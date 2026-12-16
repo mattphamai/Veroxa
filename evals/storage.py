@@ -30,10 +30,14 @@ def _slug(text: str) -> str:
 
 
 def gate_for(payload: dict) -> bool:
-    """The regression gate from evals.run, applied to a stored payload.
-    Imported lazily: evals.run imports this module, not the reverse."""
+    """The regression gate from evals.run, applied to a stored payload."""
     from evals.run import THRESHOLDS
 
+    if "schema_pass_rate" in payload and "eval_score" in payload:
+        return (
+            payload["schema_pass_rate"] >= THRESHOLDS["schema_valid_rate"]
+            and payload["eval_score"] >= THRESHOLDS["eval_score"]
+        )
     recall = payload.get("recall@5")
     mrr = payload.get("mrr")
     if recall is None or mrr is None:
@@ -42,26 +46,25 @@ def gate_for(payload: dict) -> bool:
 
 
 def summary_of(payload: dict) -> dict:
-    """The dashboard/list view of one run: headline numbers, gate
-    verdict, and how many items need a human's attention."""
+    """The dashboard/list view of one run."""
     items = payload.get("items") or []
     return {
         "run_id": payload.get("run_id"),
         "saved_at": payload.get("saved_at"),
         "provider": payload.get("provider"),
-        "judge_provider": payload.get("judge_provider"),
+        "model": payload.get("model"),
         "golden": payload.get("golden"),
-        "kb": payload.get("kb"),
         "n": payload.get("n"),
-        "recall@5": payload.get("recall@5"),
-        "mrr": payload.get("mrr"),
-        "faithfulness_keywords": payload.get("faithfulness_keywords"),
-        "judge_faithfulness": payload.get("judge_faithfulness"),
+        "schema_pass_rate": payload.get("schema_pass_rate"),
+        "eval_score": payload.get("eval_score"),
+        "p95_latency_ms": payload.get("p95_latency_ms"),
+        "est_cost_per_1k_usd": payload.get("est_cost_per_1k_usd"),
         "avg_latency_ms": payload.get("avg_latency_ms"),
         "gate_pass": payload.get("gate_pass", gate_for(payload)),
         "failures": sum(
-            1 for item in items
-            if (item.get("recall@5") or 0) < 1 or item.get("error")
+            1
+            for item in items
+            if item.get("schema_valid") is False or item.get("error")
         ),
     }
 
