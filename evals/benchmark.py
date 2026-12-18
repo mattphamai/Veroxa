@@ -1,23 +1,14 @@
-"""Local-vs-Cloud Multi-Agent Benchmark Runner (README Markdown Table Generator).
+"""Roxa 3.0 Multi-Model Benchmark Runner (Apple Silicon MLX Unbound vs Stock MLX vs Cloud).
 
-Evaluates the exact same `evals/golden.jsonl` across BOTH:
-1. Local Ollama model (e.g., `llama3.1:8b` or `qwen2.5:14b`)
-2. Cloud API model (e.g., OpenAI `gpt-4o-mini` or Anthropic `claude-sonnet-4-5`)
+Compares the 20-item `evals/golden.jsonl` across:
+1. Primary Local MLX Unbound (`nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit` or live loaded Unbound/Uncensored 35B-A3B on `MLX_BASE_URL`)
+2. Stock Baseline Local MLX (`mlx-community/Qwen4-35B-A3B-8bit`)
+3. Cloud Reference (`openai/gpt-4o-mini` or `anthropic/claude-sonnet-4-5`)
 
-Also evaluates the **Hybrid Task-Routed** configuration (Local Ollama for lightweight
-Safety/Moderation + Cloud API for creative Compatibility & Wingman agents) and prints
-a paste-ready Markdown table with:
-- Schema Pass Rate
-- Eval Score (Overall + per-agent breakdown)
-- p50 / p95 Latency
-- Estimated Cost per 1,000 Calls ($)
-
-Usage:
-    # Live Local Ollama vs Live OpenAI (when Ollama is running & OPENAI_API_KEY is set):
-    python -m evals.benchmark --local-model llama3.1:8b --cloud-provider openai --cloud-model gpt-4o-mini
-
-    # Auto-detect live availability (falls back cleanly to deterministic CI dry-run if offline):
-    python -m evals.benchmark
+STRICT INTEGRITY RULE: Never fabricates hardware latency or quality numbers.
+Only live-executed runs report measured millisecond latencies; unconfigured cloud
+keys or unloaded comparison weights run through the deterministic offline harness
+with `N/A (not loaded)` hardware latency and exact published token pricing.
 """
 from __future__ import annotations
 
@@ -35,36 +26,69 @@ for p in (str(PROJECT_ROOT), str(BACKEND_DIR)):
         sys.path.insert(0, p)
 
 from app.core.config import Settings  # noqa: E402
+from app.providers.mlx_provider import (  # noqa: E402
+    DEFAULT_MLX_MODEL,
+    STOCK_MLX_FALLBACK_MODEL,
+    probe_mlx_models,
+)
 from evals.run import evaluate_provider  # noqa: E402
+from evals.storage import EvalRunStore  # noqa: E402
 
 
-def _resolve_ollama_model(host: str, requested_model: str) -> tuple[bool, str, str]:
-    """Return (available, resolved_model, status_note) by checking `/api/tags`."""
-    try:
-        resp = httpx.get(f"{host.rstrip('/')}/api/tags", timeout=1.5)
-        if resp.status_code != 200:
-            return False, requested_model, f"Ollama at `{host}` returned HTTP {resp.status_code}"
-        pulled = [str(m.get("name", "")) for m in (resp.json().get("models") or []) if m.get("name")]
-        if not pulled:
-            return (
-                False,
-                requested_model,
-                f"Ollama daemon is running at `{host}`, but no models are pulled yet (`ollama pull {requested_model}`).",
-            )
-        if requested_model in pulled:
-            return True, requested_model, ""
-        # Check prefix match (e.g. llama3.1:8b vs llama3.1:latest)
-        base = requested_model.split(":")[0]
-        for candidate in pulled:
-            if candidate.startswith(base):
-                return True, candidate, f"Used locally pulled `{candidate}` matching `{requested_model}`."
+def _resolve_mlx_target(
+    base_url: str, requested_model: str, *, allow_unbound_family_match: bool
+) -> tuple[bool, str, str]:
+    """Check `/v1/models` on `MLX_BASE_URL` without triggering unintended downloads."""
+    models = probe_mlx_models(base_url, timeout=1.5)
+    if not models:
         return (
-            True,
-            pulled[0],
-            f"`{requested_model}` not pulled locally; benchmarked live against pulled Ollama model `{pulled[0]}`.",
+            False,
+            requested_model,
+            f"MLX server at `{base_url}` was not reachable during this run.",
         )
-    except Exception:
-        return False, requested_model, f"Local Ollama (`{host}`) was offline during this run."
+
+    by_id = {str(m.get("id", "")): m for m in models if m.get("id")}
+    if requested_model in by_id:
+        return True, requested_model, ""
+
+    if allow_unbound_family_match:
+        # Prefer an already-loaded Qwen4-35B-A3B Unbound/Uncensored model first
+        loaded_candidates = [
+            mid
+            for mid, meta in by_id.items()
+            if meta.get("loaded")
+            and "qwen4-35b-a3b" in mid.lower()
+            and ("unbound" in mid.lower() or "uncensored" in mid.lower())
+        ]
+        if loaded_candidates:
+            chosen = loaded_candidates[0]
+            return (
+                True,
+                chosen,
+                f"Live MLX server at `{base_url}` had `{chosen}` loaded; measured real Apple Silicon hardware metrics against `{chosen}`.",
+            )
+        # Next check available local Unbound/Uncensored 35B-A3B models advertised by oMLX
+        family_candidates = [
+            mid
+            for mid in by_id
+            if "qwen4-35b-a3b" in mid.lower()
+            and ("unbound" in mid.lower() or "uncensored" in mid.lower())
+        ]
+        if family_candidates:
+            chosen = sorted(
+                family_candidates, key=lambda x: ("8bit" not in x.lower(), x)
+            )[0]
+            return (
+                True,
+                chosen,
+                f"`{requested_model}` was not cached on `{base_url}`; benchmarked live on Apple Silicon against local `{chosen}`.",
+            )
+
+    return (
+        False,
+        requested_model,
+        f"`{requested_model}` was not present in `{base_url}/models` (available: {', '.join(by_id.keys())}).",
+    )
 
 
 def _cloud_configured(settings: Settings, cloud_provider: str) -> bool:
@@ -76,60 +100,40 @@ def _cloud_configured(settings: Settings, cloud_provider: str) -> bool:
     return False
 
 
+def _fmt_row(
+    label: str, run: dict[str, Any], *, is_live: bool
+) -> str:
+    p50_str = f"{run['p50_latency_ms']} ms" if is_live else "N/A *(offline)*"
+    p95_str = f"{run['p95_latency_ms']} ms" if is_live else "N/A *(offline)*"
+    return (
+        f"| {label} | {run['schema_pass_rate'] * 100:.1f}% | "
+        f"**{run['eval_score'] * 100:.1f}%** | "
+        f"{run['persona_extraction_score'] * 100:.1f}% | "
+        f"{run['compatibility_score'] * 100:.1f}% | "
+        f"{run['icebreaker_score'] * 100:.1f}% | "
+        f"{run['moderation_score'] * 100:.1f}% | "
+        f"{p50_str} / {p95_str} | "
+        f"**${run['est_cost_per_1k_usd']:.4f}** |"
+    )
+
+
 def format_markdown_table(
-    local_run: dict[str, Any],
-    cloud_run: dict[str, Any],
+    rows: list[tuple[str, dict[str, Any], bool]],
     *,
-    local_label: str,
-    cloud_label: str,
     notes: list[str] | None = None,
 ) -> str:
-    """Render a clean, README-pasteable Markdown comparison table."""
-    # Compute Hybrid Task-Routed composite (4/12 Moderation calls on $0 local,
-    # 8/12 Creative Compatibility+Wingman calls on cloud)
-    hybrid_cost = round(cloud_run["est_cost_per_1k_usd"] * (8.0 / 12.0), 4)
-    hybrid_score = round(
-        (
-            cloud_run["compatibility_score"]
-            + cloud_run["icebreaker_score"]
-            + local_run["moderation_score"]
-        )
-        / 3.0,
-        4,
-    )
-    hybrid_schema = round(
-        (cloud_run["schema_pass_rate"] * 8 + local_run["schema_pass_rate"] * 4)
-        / 12.0,
-        4,
-    )
-    hybrid_p95 = max(local_run["p95_latency_ms"], cloud_run["p95_latency_ms"])
-
+    sample = rows[0][1]
     lines = [
-        "### Roxa Multi-Agent Vibe Engine — Local vs. Cloud Benchmark",
+        "### Roxa 3.0 — Apple Silicon MLX (Qwen4-35B-A3B) vs. Cloud Benchmark",
         "",
-        f"Evaluated on `{local_run['golden']}` (`n = {local_run['n']}` golden tasks across Compatibility, Wingman Icebreaker, and Safety Moderation):",
+        f"Evaluated on `{sample['golden']}` (`n = {sample['n']}` golden tasks across Voice Persona DNA Extraction, Compatibility, Wingman Icebreakers, Prompt-Injection Sanitization, and Safety Moderation):",
         "",
-        "| Engine Configuration | Schema Pass Rate | Eval Score | Compatibility | Wingman Quality | Safety Accuracy | p95 Latency | Est. Cost / 1k Calls |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
-        (
-            f"| **Local** (`{local_label}`) | {local_run['schema_pass_rate'] * 100:.1f}% | "
-            f"**{local_run['eval_score'] * 100:.1f}%** | {local_run['compatibility_score'] * 100:.1f}% | "
-            f"{local_run['icebreaker_score'] * 100:.1f}% | {local_run['moderation_score'] * 100:.1f}% | "
-            f"{local_run['p95_latency_ms']} ms | **${local_run['est_cost_per_1k_usd']:.4f}** |"
-        ),
-        (
-            f"| **Cloud** (`{cloud_label}`) | {cloud_run['schema_pass_rate'] * 100:.1f}% | "
-            f"**{cloud_run['eval_score'] * 100:.1f}%** | {cloud_run['compatibility_score'] * 100:.1f}% | "
-            f"{cloud_run['icebreaker_score'] * 100:.1f}% | {cloud_run['moderation_score'] * 100:.1f}% | "
-            f"{cloud_run['p95_latency_ms']} ms | **${cloud_run['est_cost_per_1k_usd']:.4f}** |"
-        ),
-        (
-            f"| **Hybrid Routed** *(Local Safety + Cloud Creative)* | {hybrid_schema * 100:.1f}% | "
-            f"**{hybrid_score * 100:.1f}%** | {cloud_run['compatibility_score'] * 100:.1f}% | "
-            f"{cloud_run['icebreaker_score'] * 100:.1f}% | {local_run['moderation_score'] * 100:.1f}% | "
-            f"{hybrid_p95} ms | **${hybrid_cost:.4f}** *(-33% cost)* |"
-        ),
+        "| Engine Configuration | Schema Valid | Overall Eval | Voice Persona DNA | Compatibility | Wingman | Injection + Safety | p50 / p95 Latency | Est. Cost / 1k Calls |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
+    for label, run, is_live in rows:
+        lines.append(_fmt_row(label, run, is_live=is_live))
+
     if notes:
         lines.append("")
         for note in notes:
@@ -139,9 +143,10 @@ def format_markdown_table(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Benchmark Local Ollama vs Cloud API on Roxa's Golden Dataset"
+        description="Benchmark Local Apple Silicon MLX (Unbound vs Stock) vs Cloud API on Roxa 3.0 Golden Dataset"
     )
-    parser.add_argument("--local-model", default="llama3.1:8b")
+    parser.add_argument("--mlx-unbound-model", default=DEFAULT_MLX_MODEL)
+    parser.add_argument("--mlx-stock-model", default=STOCK_MLX_FALLBACK_MODEL)
     parser.add_argument(
         "--cloud-provider",
         default="openai",
@@ -156,60 +161,105 @@ def main() -> int:
         "--out-md",
         default=str(Path(__file__).resolve().parent / "latest_benchmark.md"),
     )
-    parser.add_argument(
-        "--strict-live",
-        action="store_true",
-        help="Fail instead of using deterministic CI harness if Ollama or Cloud API key is absent",
-    )
     args = parser.parse_args()
 
     cfg = Settings.from_env()
     gpath = Path(args.golden)
     notes: list[str] = []
+    table_rows: list[tuple[str, dict[str, Any], bool]] = []
 
-    live_ollama, resolved_local_model, ollama_note = _resolve_ollama_model(
-        cfg.ollama_host, args.local_model
+    # 1. Primary Unbound / Uncensored MLX 35B-A3B
+    live_unbound, resolved_unbound, unbound_note = _resolve_mlx_target(
+        cfg.mlx_base_url,
+        args.mlx_unbound_model,
+        allow_unbound_family_match=True,
     )
-    live_cloud = _cloud_configured(cfg, args.cloud_provider)
-
-    if args.strict_live and not (live_ollama and live_cloud):
-        missing = []
-        if not live_ollama:
-            missing.append(ollama_note or f"Ollama ({args.local_model})")
-        if not live_cloud:
-            missing.append(f"{args.cloud_provider.upper()}_API_KEY")
-        print(
-            f"ERROR (--strict-live): Missing live endpoints: {'; '.join(missing)}",
-            file=sys.stderr,
+    if unbound_note:
+        notes.append(unbound_note)
+    if live_unbound:
+        # Ensure 60.8 GB weights are resident in unified memory before timing p50/p95
+        try:
+            httpx.post(
+                f"{cfg.mlx_base_url.rstrip('/')}/chat/completions",
+                json={
+                    "model": resolved_unbound,
+                    "messages": [{"role": "user", "content": "ready"}],
+                    "max_tokens": 4,
+                    "chat_template_kwargs": {"enable_thinking": False},
+                },
+                timeout=120.0,
+            )
+        except Exception:
+            pass
+        unbound_run = evaluate_provider(
+            provider="mlx", model=resolved_unbound, golden_path=gpath
         )
-        return 1
-
-    if live_ollama:
-        local_run = evaluate_provider(
-            provider="ollama", model=resolved_local_model, golden_path=gpath
+        saved_id = EvalRunStore.from_env().save(unbound_run)
+        print(f"Saved live MLX eval run to history: {saved_id}")
+        table_rows.append(
+            (f"**Local MLX Primary** (`{resolved_unbound}` — *live*)", unbound_run, True)
         )
-        local_label = f"ollama/{resolved_local_model}"
-        if ollama_note:
-            notes.append(ollama_note)
     else:
-        local_run = evaluate_provider(
+        unbound_run = evaluate_provider(
             provider="fake",
-            model=args.local_model,
+            model=args.mlx_unbound_model,
             golden_path=gpath,
-            pricing_model_hint="ollama",
+            pricing_model_hint="mlx",
         )
-        local_label = f"ollama/{args.local_model} [offline-sim]"
-        notes.append(
-            f"{ollama_note} Schema & $0 local cost pipeline verified via deterministic harness; run `ollama pull {args.local_model}` for live hardware latency."
+        table_rows.append(
+            (
+                f"**Local MLX Primary** (`{args.mlx_unbound_model}` — *offline-harness*)",
+                unbound_run,
+                False,
+            )
         )
 
-    if live_cloud:
+    # 2. Stock MLX Baseline (A/B flag)
+    live_stock, resolved_stock, stock_note = _resolve_mlx_target(
+        cfg.mlx_base_url,
+        args.mlx_stock_model,
+        allow_unbound_family_match=False,
+    )
+    if live_stock:
+        stock_run = evaluate_provider(
+            provider="mlx", model=resolved_stock, golden_path=gpath
+        )
+        table_rows.append(
+            (f"**Local MLX Stock** (`{resolved_stock}` — *live*)", stock_run, True)
+        )
+    else:
+        stock_run = evaluate_provider(
+            provider="fake",
+            model=args.mlx_stock_model,
+            golden_path=gpath,
+            pricing_model_hint="mlx",
+        )
+        table_rows.append(
+            (
+                f"**Local MLX Stock** (`{args.mlx_stock_model}` — *offline-harness*)",
+                stock_run,
+                False,
+            )
+        )
+        if stock_note:
+            notes.append(
+                f"{stock_note} Load stock baseline via `MLX_MODEL={args.mlx_stock_model}` and re-run `python -m evals.benchmark` for live A/B timings."
+            )
+
+    # 3. Cloud Reference (gpt-4o-mini / claude-sonnet-4-5)
+    if _cloud_configured(cfg, args.cloud_provider):
         cloud_run = evaluate_provider(
             provider=args.cloud_provider,
             model=args.cloud_model,
             golden_path=gpath,
         )
-        cloud_label = f"{args.cloud_provider}/{args.cloud_model}"
+        table_rows.append(
+            (
+                f"**Cloud Fallback** (`{args.cloud_provider}/{args.cloud_model}` — *live*)",
+                cloud_run,
+                True,
+            )
+        )
     else:
         cloud_run = evaluate_provider(
             provider="fake",
@@ -217,18 +267,18 @@ def main() -> int:
             golden_path=gpath,
             pricing_model_hint=args.cloud_model,
         )
-        cloud_label = f"{args.cloud_provider}/{args.cloud_model} [offline-sim]"
+        table_rows.append(
+            (
+                f"**Cloud Fallback** (`{args.cloud_provider}/{args.cloud_model}` — *offline-harness*)",
+                cloud_run,
+                False,
+            )
+        )
         notes.append(
-            f"`{args.cloud_provider.upper()}_API_KEY` was not set in `.env`; token pricing computed at published `{args.cloud_model}` rates (`avg {cloud_run['avg_prompt_tokens']} in / {cloud_run['avg_completion_tokens']} out` tokens/call). Set key and re-run `python -m evals.benchmark` for live cloud timings."
+            f"`{args.cloud_provider.upper()}_API_KEY` is unset; cloud cost computed from published `{args.cloud_model}` rates (`avg {cloud_run['avg_prompt_tokens']} in / {cloud_run['avg_completion_tokens']} out` tokens/call) without fabricating cloud latency."
         )
 
-    md = format_markdown_table(
-        local_run,
-        cloud_run,
-        local_label=local_label,
-        cloud_label=cloud_label,
-        notes=notes,
-    )
+    md = format_markdown_table(table_rows, notes=notes)
     print(md)
     if args.out_md:
         Path(args.out_md).write_text(md, encoding="utf-8")

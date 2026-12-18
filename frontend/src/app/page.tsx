@@ -15,6 +15,7 @@ import { LiveChatView } from "@/components/LiveChatView";
 import { NavigationShell, type NavTab } from "@/components/NavigationShell";
 import { PostComposerModal } from "@/components/PostComposerModal";
 import { VibeFeedCard } from "@/components/VibeFeedCard";
+import { VoiceOnboardingModal } from "@/components/VoiceOnboardingModal";
 import { roxaApi } from "@/lib/api";
 import type {
   ActiveMode,
@@ -30,7 +31,7 @@ export default function RoxaAppPage() {
   const [personas, setPersonas] = useState<Profile[]>([]);
 
   const [mode, setMode] = useState<ActiveMode>("dating");
-  const [activeTab, setActiveTab] = useState<NavTab>("feed");
+  const [activeTab, setActiveTab] = useState<NavTab>("discover");
 
   // Feed state
   const [feedKind, setFeedKind] = useState<string>("all");
@@ -41,12 +42,14 @@ export default function RoxaAppPage() {
 
   // Discovery & Matches state
   const [candidates, setCandidates] = useState<DiscoverCandidate[]>([]);
+  const [antiScrollPolicy, setAntiScrollPolicy] = useState<string>("");
   const [loadingDiscover, setLoadingDiscover] = useState<boolean>(false);
   const [matches, setMatches] = useState<MatchItem[]>([]);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
 
   // Modals / Drawers
   const [composerOpen, setComposerOpen] = useState<boolean>(false);
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(false);
   const [compatTargetId, setCompatTargetId] = useState<string | null>(null);
   const [compatTargetProfile, setCompatTargetProfile] =
     useState<Profile | null>(null);
@@ -99,13 +102,20 @@ export default function RoxaAppPage() {
     }
   }, [viewerId, mode, feedKind, feedSearch, activeTab]);
 
-  // Load Qdrant semantic discovery
+  // Load Dual-Vector Curated Daily Slate (or targeted Qdrant hybrid query)
   const refreshDiscovery = useCallback(
     async (q: string = "") => {
       try {
         setLoadingDiscover(true);
-        const list = await roxaApi.discoverPeople(viewerId, mode, q);
-        setCandidates(list);
+        if (!q.trim()) {
+          const slate = await roxaApi.getDailySlate(viewerId, mode, 4);
+          setCandidates(slate.candidates);
+          setAntiScrollPolicy(slate.anti_scroll_policy);
+        } else {
+          const list = await roxaApi.discoverPeople(viewerId, mode, q);
+          setCandidates(list);
+          setAntiScrollPolicy("");
+        }
       } catch {
         // ignore
       } finally {
@@ -163,6 +173,7 @@ export default function RoxaAppPage() {
       personas={personas}
       onSwitchPersona={(uid) => setViewerId(uid)}
       onOpenComposer={() => setComposerOpen(true)}
+      onOpenVoiceOnboarding={() => setOnboardingOpen(true)}
       unreadMatchesCount={matches.length}
     >
       {apiError && (
@@ -290,18 +301,20 @@ export default function RoxaAppPage() {
         </div>
       )}
 
-      {/* TAB 2: SEMANTIC QDRANT + CROSS-ENCODER DISCOVERY */}
+      {/* TAB 2: DUAL-VECTOR DAILY SLATE + CROSS-ENCODER DISCOVERY */}
       {activeTab === "discover" && (
         <DiscoveryView
           candidates={candidates}
           activeMode={mode}
           loading={loadingDiscover}
+          antiScrollPolicy={antiScrollPolicy}
           onSearchQuery={(q) => refreshDiscovery(q)}
           onOpenCompatibility={(uid, prof) => {
             setCompatTargetProfile(prof || null);
             setCompatTargetId(uid);
           }}
           onSparkAndChat={(uid) => handleSparkAndOpenChat(uid)}
+          onOpenVoiceOnboarding={() => setOnboardingOpen(true)}
         />
       )}
 
@@ -328,6 +341,19 @@ export default function RoxaAppPage() {
         defaultMode={mode}
         onCreated={(created) => {
           setPosts((prev) => [created, ...prev]);
+        }}
+      />
+
+      {/* Zero-Typing Voice Vibe Onboarding Modal */}
+      <VoiceOnboardingModal
+        open={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+        viewerId={viewerId}
+        activeMode={mode}
+        onCompleted={(updatedProf) => {
+          setViewer(updatedProf);
+          void refreshIdentityAndMatches(viewerId);
+          void refreshDiscovery();
         }}
       />
 

@@ -9,11 +9,24 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.agents.vibe_graph import VibeMultiAgentEngine
-from app.api import ai, auth_profiles, chat, feed, matches, observability
+from app.api import (
+    ai,
+    auth_profiles,
+    chat,
+    feed,
+    matches,
+    observability,
+    onboarding,
+)
 from app.api.deps import sync_all_profiles_to_qdrant
 from app.core.audit import AuditLog
 from app.core.config import Settings
-from app.core.db import Base, make_async_engine, make_async_session_factory
+from app.core.db import (
+    Base,
+    ensure_v3_columns,
+    make_async_engine,
+    make_async_session_factory,
+)
 from app.core.logging_config import get_logger, setup_logging
 from app.core.otel import setup_opentelemetry
 from app.core.redis_service import RedisService
@@ -68,6 +81,7 @@ def create_app(
         await redis_svc.connect()
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+            await conn.run_sync(ensure_v3_columns)
         if seed_demo:
             async with session_factory() as session:
                 viewer_id = await ensure_seeded(session)
@@ -84,8 +98,8 @@ def create_app(
 
     application = FastAPI(
         title=cfg.app_name,
-        version="2.0.0",
-        description="Roxa — Next-Gen Viral Dating + Social Hybrid API",
+        version="3.0.0",
+        description="Roxa 3.0 — Voice-First AI Social & Dating App with Dual-Vector Vibe Matching",
         lifespan=lifespan,
     )
     application.state.settings = cfg
@@ -144,6 +158,7 @@ def create_app(
         )
 
     application.include_router(auth_profiles.router)
+    application.include_router(onboarding.router)
     application.include_router(feed.router)
     application.include_router(matches.router)
     application.include_router(chat.router)

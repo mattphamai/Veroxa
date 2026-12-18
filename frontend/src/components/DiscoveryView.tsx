@@ -2,12 +2,15 @@
 
 import React, { useState } from "react";
 import {
+  ArrowLeftRight,
   BadgeCheck,
   Compass,
   MapPin,
   MessageCircleHeart,
+  Mic,
   Search,
   Sparkles,
+  Volume2,
 } from "lucide-react";
 import type { ActiveMode, DiscoverCandidate, Profile } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -16,9 +19,11 @@ interface DiscoveryViewProps {
   candidates: DiscoverCandidate[];
   activeMode: ActiveMode;
   loading: boolean;
+  antiScrollPolicy?: string;
   onSearchQuery: (q: string) => void;
   onOpenCompatibility: (targetUserId: string, profile?: Profile) => void;
   onSparkAndChat: (targetUserId: string) => void;
+  onOpenVoiceOnboarding?: () => void;
 }
 
 const SAMPLE_VIBE_QUERIES = [
@@ -33,9 +38,11 @@ export function DiscoveryView({
   candidates,
   activeMode,
   loading,
+  antiScrollPolicy,
   onSearchQuery,
   onOpenCompatibility,
   onSparkAndChat,
+  onOpenVoiceOnboarding,
 }: DiscoveryViewProps) {
   const [query, setQuery] = useState("");
   const isDating = activeMode === "dating";
@@ -47,20 +54,35 @@ export function DiscoveryView({
 
   return (
     <div className="space-y-6">
-      {/* Semantic Vector + Cross-Encoder Search Header */}
+      {/* Dual-Vector Curated Daily Slate Hero */}
       <div className="rounded-3xl border border-white/10 bg-[#101018]/90 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-violet-400">
               <Compass className="h-3.5 w-3.5" />
-              Qdrant Vector + BM25 + Cross-Encoder Reranker
+              Dual-Vector Qdrant Cosine • BM25 RRF • Cross-Encoder Reranked
             </div>
             <h1 className="mt-1 text-xl font-bold text-white sm:text-2xl">
               {isDating
-                ? "Semantic Chemistry Matchmaker"
-                : "Find Your Local Social Crew"}
+                ? "Today's High-Signal Dating Slate"
+                : "Today's High-Signal Friends & Crew Slate"}
             </h1>
+            <p className="mt-1 text-xs text-zinc-400">
+              {antiScrollPolicy ||
+                "Ranked bidirectionally (Your Desired ↔ Their Vibe & Their Desired ↔ Your Vibe). Zero swipe decks, zero infinite scroll."}
+            </p>
           </div>
+
+          {onOpenVoiceOnboarding && (
+            <button
+              type="button"
+              onClick={onOpenVoiceOnboarding}
+              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              <Mic className="h-3.5 w-3.5 text-emerald-300" />
+              Recalibrate via Voice Interview
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 flex gap-2">
@@ -70,7 +92,7 @@ export function DiscoveryView({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Describe an exact vibe, hobby, or Friday night plan..."
+              placeholder="Optional: search a specific tonight plan (or leave blank for your Dual-Vector Daily Slate)..."
               className="w-full rounded-2xl border border-white/10 bg-black/40 py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:border-violet-400 focus:outline-none"
             />
           </div>
@@ -86,7 +108,6 @@ export function DiscoveryView({
           </button>
         </form>
 
-        {/* Quick semantic chips */}
         <div className="mt-3 flex flex-wrap gap-1.5">
           {SAMPLE_VIBE_QUERIES.map((chip) => (
             <button
@@ -108,19 +129,19 @@ export function DiscoveryView({
               }}
               className="rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs text-rose-300"
             >
-              Reset to My Profile Vector
+              Back to Curated Daily Slate
             </button>
           )}
         </div>
       </div>
 
-      {/* Candidate Grid */}
+      {/* Explainable Daily Slate Grid */}
       {loading ? (
         <div className="grid gap-5 md:grid-cols-2">
           {[1, 2, 3, 4].map((n) => (
             <div
               key={n}
-              className="h-72 animate-pulse rounded-3xl border border-white/5 bg-white/[0.03]"
+              className="h-80 animate-pulse rounded-3xl border border-white/5 bg-white/[0.03]"
             />
           ))}
         </div>
@@ -128,6 +149,15 @@ export function DiscoveryView({
         <div className="grid gap-5 md:grid-cols-2">
           {candidates.map((cand) => {
             const p = cand.profile;
+            const fwdPct = Math.round(
+              (cand.my_desired_to_their_actual ?? cand.vector_score) * 100
+            );
+            const revPct = Math.round(
+              (cand.their_desired_to_my_actual ?? cand.vector_score) * 100
+            );
+            const sharedValues = cand.shared_values || [];
+            const hooks = cand.voice_grounded_hooks || [];
+
             return (
               <div
                 key={p.user_id}
@@ -171,30 +201,44 @@ export function DiscoveryView({
                       }`}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      {cand.vibe_score}%
+                      {cand.vibe_score}% Mutual Fit
                     </button>
                   </div>
 
-                  {p.status_text && (
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-200">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      {p.status_text}
-                    </div>
-                  )}
+                  {/* Bidirectional Dual-Vector Explainability Pill */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-violet-400/20 bg-violet-500/10 px-3 py-2 text-[11px] text-violet-200">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                      <ArrowLeftRight className="h-3.5 w-3.5 text-violet-400" />
+                      You → Them: {fwdPct}% cos • Them → You: {revPct}% cos
+                    </span>
+                    {sharedValues.length > 0 && (
+                      <span className="text-emerald-300">
+                        Values: {sharedValues.slice(0, 2).join(" • ")}
+                      </span>
+                    )}
+                  </div>
 
                   <p className="text-sm leading-relaxed text-zinc-200">
                     {p.bio}
                   </p>
 
-                  {/* First Vibe Prompt */}
-                  {p.vibe_prompts[0] && (
-                    <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3">
-                      <div className="text-[11px] font-medium text-zinc-400">
-                        {p.vibe_prompts[0].question}
+                  {/* Voice-Grounded Hooks & Communication Cadence */}
+                  {(hooks.length > 0 || cand.complementary_cadence) && (
+                    <div className="space-y-1.5 rounded-2xl border border-white/[0.08] bg-black/35 p-3 text-xs">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-rose-300">
+                        <Volume2 className="h-3.5 w-3.5" />
+                        Why You Click (Voice-Grounded)
                       </div>
-                      <div className="mt-1 text-xs text-zinc-200">
-                        &ldquo;{p.vibe_prompts[0].answer}&rdquo;
-                      </div>
+                      {hooks.slice(0, 2).map((h, idx) => (
+                        <p key={idx} className="text-zinc-200 leading-relaxed">
+                          • {h}
+                        </p>
+                      ))}
+                      {cand.complementary_cadence && (
+                        <p className="text-[11px] text-cyan-300 pt-0.5">
+                          ⏱ Rhythm: {cand.complementary_cadence}
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -226,7 +270,7 @@ export function DiscoveryView({
                     onClick={() => onOpenCompatibility(p.user_id, p)}
                     className="flex-1 rounded-xl border border-white/15 bg-white/[0.04] py-2.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10"
                   >
-                    AI Vibe Breakdown
+                    Deep Compatibility
                   </button>
                   <button
                     onClick={() => onSparkAndChat(p.user_id)}
@@ -237,7 +281,7 @@ export function DiscoveryView({
                     }`}
                   >
                     <MessageCircleHeart className="h-3.5 w-3.5" />
-                    Spark &amp; Chat
+                    Voice Opener &amp; Chat
                   </button>
                 </div>
               </div>

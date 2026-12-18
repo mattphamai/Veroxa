@@ -58,6 +58,7 @@ class Profile(Base):
         String(255), default="Intentional dating & spontaneous local hangs"
     )
     status_text: Mapped[str] = mapped_column(String(200), default="")
+    vibe_dna_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utc_now, onupdate=_utc_now
@@ -131,6 +132,9 @@ class Message(Base):
         String(64), ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     content: Mapped[str] = mapped_column(Text)
+    message_kind: Mapped[str] = mapped_column(
+        String(24), default="text"
+    )  # text | voice_note | voice_checkin
     is_ai_icebreaker: Mapped[bool] = mapped_column(Boolean, default=False)
     moderation_status: Mapped[str] = mapped_column(
         String(24), default="clean"

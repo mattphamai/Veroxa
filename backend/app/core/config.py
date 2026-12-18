@@ -1,4 +1,4 @@
-"""Environment-driven configuration for Roxa v2 (Dating + Social Hybrid)."""
+"""Environment-driven configuration for Roxa 3.0 (Voice-First AI Social & Dating)."""
 from __future__ import annotations
 
 import os
@@ -51,13 +51,25 @@ class Settings:
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
     # Swappable LLM Providers & Task-Based Hybrid Routing
-    # Default / Creative reasoning tier (Compatibility & Wingman agents)
-    llm_provider: str = "openai"
-    llm_fallbacks: str = "anthropic,ollama,fake"
-    # Lightweight tier (Safety/Moderation agent & basic tagging -> defaults to local Ollama!)
-    lightweight_provider: str = "ollama"
+    # Default / Creative reasoning tier -> Local Apple Silicon MLX Qwen4 Unbound first!
+    llm_provider: str = "mlx"
+    llm_fallbacks: str = "openai,anthropic,fake"
+    # Lightweight / Fast tier (inherits llm_provider when empty, or set e.g. 'mlx' / 'ollama')
+    lightweight_provider: str = ""
     lightweight_ollama_model: str = "llama3.1:8b"
     lightweight_fallbacks: str = "openai,anthropic,fake"
+
+    # Apple Silicon MLX Server (mlx_lm.server / oMLX OpenAI-compatible endpoint)
+    mlx_base_url: str = "http://localhost:8080/v1"
+    mlx_model: str = "nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit"
+    mlx_fallback_model: str = "mlx-community/Qwen4-35B-A3B-8bit"
+    mlx_api_key: str = "mlx-local"
+    mlx_timeout_seconds: float = 120.0
+
+    # Local-First Voice Privacy & Optional Local STT/TTS Endpoints
+    voice_local_only: bool = True
+    stt_local_url: str = ""
+    tts_local_url: str = ""
 
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
@@ -123,15 +135,27 @@ class Settings:
             rerank_model=_env(
                 "RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"
             ),
-            llm_provider=_env("LLM_PROVIDER", "ollama").lower(),
+            llm_provider=_env("LLM_PROVIDER", "mlx").lower(),
             llm_fallbacks=_env("LLM_FALLBACKS", "openai,anthropic,fake"),
-            lightweight_provider=_env("LIGHTWEIGHT_PROVIDER", "ollama").lower(),
+            lightweight_provider=_env("LIGHTWEIGHT_PROVIDER", "").lower(),
             lightweight_ollama_model=_env(
                 "LIGHTWEIGHT_OLLAMA_MODEL", "llama3.1:8b"
             ),
             lightweight_fallbacks=_env(
                 "LIGHTWEIGHT_FALLBACKS", "openai,anthropic,fake"
             ),
+            mlx_base_url=_env("MLX_BASE_URL", "http://localhost:8080/v1"),
+            mlx_model=_env(
+                "MLX_MODEL", "nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit"
+            ),
+            mlx_fallback_model=_env(
+                "MLX_FALLBACK_MODEL", "mlx-community/Qwen4-35B-A3B-8bit"
+            ),
+            mlx_api_key=_env("MLX_API_KEY", "mlx-local"),
+            mlx_timeout_seconds=_env_float("MLX_TIMEOUT_SECONDS", 120.0),
+            voice_local_only=_env_bool("VOICE_LOCAL_ONLY", True),
+            stt_local_url=_env("STT_LOCAL_URL"),
+            tts_local_url=_env("TTS_LOCAL_URL"),
             openai_api_key=_env("OPENAI_API_KEY"),
             openai_model=_env("OPENAI_MODEL", "gpt-4o-mini"),
             openai_base_url=_env("OPENAI_BASE_URL", "https://api.openai.com/v1"),

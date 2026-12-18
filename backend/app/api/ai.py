@@ -18,6 +18,7 @@ from app.schemas.ai import (
     VibeTagSuggestion,
 )
 from app.services.qdrant_service import QdrantVibeService
+from app.services.voice_vibe import synthesize_spoken_reply
 
 router = APIRouter(prefix="/api/v1/ai", tags=["multi-agent vibe engine"])
 
@@ -93,6 +94,21 @@ class TagResponse(BaseModel):
     routing: NodeRoutingStepOut
 
 
+class VoiceOpenerPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=4, max_length=360)
+
+
+class VoiceOpenerPreviewResponse(BaseModel):
+    transcript: str
+    audio_wav_base64: str
+    sample_rate_hz: int
+    duration_ms: int
+    waveform: list[float]
+    moderation: ModerationVerdict
+
+
 def _get_engine(request: Request) -> VibeMultiAgentEngine:
     return request.app.state.vibe_engine
 
@@ -110,13 +126,20 @@ async def _load_person_context(
         )
     ).scalars().all()
     recent_posts = [
-        f"{p.hangout_title + ': ' if p.hangout_title else ''}{p.content}"
+        f"{p.hangout_title + ': ' if p.hangout_title else ''}{p.voice_transcript or p.content}"
         for p in post_rows
     ]
     prompts_list = [
         f"{p.get('question', '')} -> {p.get('answer', '')}"
         for p in (prof.vibe_prompts or [])
     ]
+    dna = getattr(prof, "vibe_dna_json", None) or {}
+    for excerpt in (dna.get("opted_in_excerpts") or [])[:2]:
+        prompts_list.append(f"Spoken Vibe Excerpt -> {excerpt}")
+    if dna.get("communication_cadence"):
+        prompts_list.append(f"Cadence -> {dna['communication_cadence']}")
+    if dna.get("core_values"):
+        prompts_list.append(f"Values -> {', '.join(dna['core_values'])}")
     ctx: VibePersonContext = {
         "user_id": user_id,
         "display_name": prof.display_name,
@@ -332,4 +355,31 @@ async def auto_suggest_tags(
     return TagResponse(
         suggestion=suggestion,
         routing=NodeRoutingStepOut.model_validate(step),
+    )
+
+
+@router.post("/wingman/voice-opener", response_model=VoiceOpenerPreviewResponse)
+async def preview_wingman_voice_opener(
+    body: VoiceOpenerPreviewRequest,
+    request: Request,
+    current_user_id: str = Depends(require_current_user_id),
+    engine: VibeMultiAgentEngine = Depends(_get_engine),
+) -> VoiceOpenerPreviewResponse:
+    """Synthesize a 16 kHz WAV voice-note opener after mandatory safety moderation."""
+    verdict = await engine.moderate_text(body.text, actor=current_user_id)
+    if verdict.decision == "block":
+        raise HTTPException(
+            status_code=422,
+            detail=f"Voice opener blocked by Roxa Safety Guard: {verdict.reason}",
+        )
+    synth = synthesize_spoken_reply(
+        body.text, tts_local_url=request.app.state.settings.tts_local_url
+    )
+    return VoiceOpenerPreviewResponse(
+        transcript=body.text.strip(),
+        audio_wav_base64=synth["audio_wav_base64"],
+        sample_rate_hz=synth["sample_rate_hz"],
+        duration_ms=synth["duration_ms"],
+        waveform=synth["waveform"],
+        moderation=verdict,
     )

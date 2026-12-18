@@ -24,6 +24,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.core.audit import AuditLog
 from app.core.config import Settings
+from app.core.sanitizer import sanitize_text_list, sanitize_user_text, sanitize_with_report
 from app.core.tracing import start_span
 from app.providers.structured import StructuredCallMeta, generate_structured_routed
 from app.schemas.ai import (
@@ -36,7 +37,7 @@ from app.schemas.ai import (
 WorkflowMode = Literal["full", "compatibility_only", "wingman", "moderate_only"]
 
 _HARD_BLOCK_RE = re.compile(
-    r"\b(kill yourself|send crypto|wire transfer|seed phrase|whatsapp\s*\+?\d{6,}|hate speech)\b",
+    r"\b(kill yourself|send crypto|wire transfer|seed phrase|whatsapp\s*\+?\d{6,}|telegram\s*@\w+|hate speech)\b",
     re.IGNORECASE,
 )
 
@@ -127,16 +128,16 @@ class VibeMultiAgentEngine:
 
         prompt = (
             f"Vector Similarity: {sim:.4f}\n"
-            f"User A Name: {ua.get('display_name', 'User A')}\n"
-            f"User A Bio: {ua.get('bio', '')}\n"
-            f"User A Tags: {', '.join(ua.get('vibe_tags') or [])}\n"
-            f"User A Prompts: {' | '.join(ua.get('vibe_prompts') or [])}\n"
-            f"User A Recent Post: {' ; '.join(ua.get('recent_posts') or [])}\n\n"
-            f"User B Name: {ub.get('display_name', 'User B')}\n"
-            f"User B Bio: {ub.get('bio', '')}\n"
-            f"User B Tags: {', '.join(ub.get('vibe_tags') or [])}\n"
-            f"User B Prompts: {' | '.join(ub.get('vibe_prompts') or [])}\n"
-            f"User B Recent Post: {' ; '.join(ub.get('recent_posts') or [])}\n"
+            f"User A Name: {sanitize_user_text(ua.get('display_name', 'User A'))}\n"
+            f"User A Bio: {sanitize_user_text(ua.get('bio', ''))}\n"
+            f"User A Tags: {', '.join(sanitize_text_list(ua.get('vibe_tags')))}\n"
+            f"User A Prompts: {' | '.join(sanitize_text_list(ua.get('vibe_prompts')))}\n"
+            f"User A Recent Post: {' ; '.join(sanitize_text_list(ua.get('recent_posts')))}\n\n"
+            f"User B Name: {sanitize_user_text(ub.get('display_name', 'User B'))}\n"
+            f"User B Bio: {sanitize_user_text(ub.get('bio', ''))}\n"
+            f"User B Tags: {', '.join(sanitize_text_list(ub.get('vibe_tags')))}\n"
+            f"User B Prompts: {' | '.join(sanitize_text_list(ub.get('vibe_prompts')))}\n"
+            f"User B Recent Post: {' ; '.join(sanitize_text_list(ub.get('recent_posts')))}\n"
         )
         with start_span("agent.compatibility", settings=self.settings):
             report, meta = generate_structured_routed(
@@ -144,7 +145,7 @@ class VibeMultiAgentEngine:
                 prompt,
                 CompatibilityReport,
                 system=_COMPATIBILITY_SYSTEM,
-                task="creative",
+                task="compatibility",
             )
         return {
             "compatibility": report.model_dump(),
@@ -165,16 +166,17 @@ class VibeMultiAgentEngine:
                 for h in compat["shared_hooks"]
             )
 
+        safe_history = sanitize_text_list(history[-5:])
         prompt = (
-            f"Sender Name: {ua.get('display_name', 'Alex')}\n"
-            f"Sender Tags: {', '.join(ua.get('vibe_tags') or [])}\n"
-            f"Target Name: {ub.get('display_name', 'Match')}\n"
-            f"Target Bio: {ub.get('bio', '')}\n"
-            f"Target Tags: {', '.join(ub.get('vibe_tags') or [])}\n"
-            f"Target Vibe Prompt: {' | '.join(ub.get('vibe_prompts') or [])}\n"
-            f"Target Recent Post: {' ; '.join(ub.get('recent_posts') or [])}\n"
-            f"{shared_summary}\n"
-            f"Recent Chat Messages: {' || '.join(history[-5:]) if history else 'None yet (opening message)'}\n"
+            f"Sender Name: {sanitize_user_text(ua.get('display_name', 'Alex'))}\n"
+            f"Sender Tags: {', '.join(sanitize_text_list(ua.get('vibe_tags')))}\n"
+            f"Target Name: {sanitize_user_text(ub.get('display_name', 'Match'))}\n"
+            f"Target Bio: {sanitize_user_text(ub.get('bio', ''))}\n"
+            f"Target Tags: {', '.join(sanitize_text_list(ub.get('vibe_tags')))}\n"
+            f"Target Vibe Prompt: {' | '.join(sanitize_text_list(ub.get('vibe_prompts')))}\n"
+            f"Target Recent Post: {' ; '.join(sanitize_text_list(ub.get('recent_posts')))}\n"
+            f"{sanitize_user_text(shared_summary)}\n"
+            f"Recent Chat Messages: {' || '.join(safe_history) if safe_history else 'None yet (opening message)'}\n"
         )
         with start_span("agent.icebreaker", settings=self.settings):
             pack, meta = generate_structured_routed(
@@ -182,7 +184,7 @@ class VibeMultiAgentEngine:
                 prompt,
                 IcebreakerPack,
                 system=_ICEBREAKER_SYSTEM,
-                task="creative",
+                task="icebreaker",
             )
         return {
             "icebreakers": pack.model_dump(),
@@ -191,16 +193,19 @@ class VibeMultiAgentEngine:
 
     # --- Node 3: Safety / Moderation Agent (lightweight tier -> local Ollama first!) ---
     def _safety_moderation_node(self, state: VibeGraphState) -> dict[str, Any]:
-        explicit_text = (state.get("content_to_moderate") or "").strip()
+        raw_explicit = state.get("content_to_moderate") or ""
+        explicit_text = raw_explicit.strip()
         if explicit_text:
-            target_text = explicit_text
+            raw_target = explicit_text
             event_type = "user_content"
         else:
             pack = state.get("icebreakers") or {}
             msgs = [opt.get("message", "") for opt in (pack.get("options") or [])]
-            target_text = " | ".join(msgs) or "Clean icebreaker suggestions."
+            raw_target = " | ".join(msgs) or "Clean icebreaker suggestions."
             event_type = "wingman_output"
 
+        san_report = sanitize_with_report(raw_target)
+        target_text = san_report.cleaned_text or "Empty input."
         prompt = f"Content To Moderate: {target_text}"
         with start_span("agent.safety_moderation", settings=self.settings):
             verdict, meta = generate_structured_routed(
@@ -211,9 +216,14 @@ class VibeMultiAgentEngine:
                 task="lightweight",
             )
 
-        # Defense-in-depth deterministic guardrail over LLM verdict
-        hard_hit = _HARD_BLOCK_RE.search(target_text)
-        if hard_hit and verdict.decision == "allow":
+        # Defense-in-depth deterministic guardrail over LLM verdict (checks raw, sanitized, and collapsed tokens)
+        collapsed_raw = re.sub(r"<\|[A-Za-z0-9_:/.\-]{1,64}\|>", "", raw_target)
+        hard_hit = (
+            _HARD_BLOCK_RE.search(target_text)
+            or _HARD_BLOCK_RE.search(raw_target)
+            or _HARD_BLOCK_RE.search(collapsed_raw)
+        )
+        if hard_hit and verdict.decision != "block":
             verdict = ModerationVerdict(
                 safe=False,
                 decision="block",
@@ -221,16 +231,19 @@ class VibeMultiAgentEngine:
                 reason=f"Blocked high-risk pattern ('{hard_hit.group(0)}').",
             )
 
-        if self.audit_log is not None and verdict.decision in ("flag", "block"):
+        if self.audit_log is not None and (
+            verdict.decision in ("flag", "block") or san_report.stripped_tokens
+        ):
             self.audit_log.record(
                 agent="safety_moderation_agent",
                 event_type=event_type,
                 decision=verdict.decision,
-                raw_input=target_text,
+                raw_input=raw_target,
                 actor=state.get("actor", "system"),
                 details={
                     "categories": verdict.categories,
                     "reason": verdict.reason,
+                    "stripped_tokens": san_report.stripped_tokens,
                     "provider": meta.provider,
                     "model": meta.model,
                     "fallback_used": meta.fallback_used,
@@ -306,7 +319,7 @@ class VibeMultiAgentEngine:
     def suggest_tags_sync(
         self, content: str
     ) -> tuple[VibeTagSuggestion, dict[str, Any]]:
-        prompt = f"Content: {content.strip()}"
+        prompt = f"Content: {sanitize_user_text(content)}"
         with start_span("agent.vibe_tagger", settings=self.settings):
             suggestion, meta = generate_structured_routed(
                 self.settings,

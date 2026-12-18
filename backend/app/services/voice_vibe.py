@@ -17,6 +17,10 @@ import re
 import struct
 import wave
 
+import httpx
+
+from app.core.sanitizer import sanitize_user_text
+
 
 class VoiceInputError(ValueError):
     """Malformed audio bytes or invalid RIFF/WAV framing."""
@@ -87,3 +91,105 @@ def synthesize_vibe_preview(text: str, sample_rate: int = 16000) -> dict:
         "duration_ms": duration_ms,
         "waveform": waveform_bars_for_text(text),
     }
+
+
+def make_test_pcm_wav(
+    duration_ms: int = 420,
+    sample_rate: int = 16000,
+    freq_hz: float = 293.66,
+) -> bytes:
+    """Create a valid 16 kHz 16-bit mono RIFF/WAV byte clip for local tests/demos."""
+    n_samples = max(1, int(sample_rate * duration_ms / 1000))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        frames = bytearray()
+        for i in range(n_samples):
+            val = int(3800 * math.sin(2.0 * math.pi * freq_hz * i / sample_rate))
+            frames.extend(struct.pack("<h", val))
+        wf.writeframes(bytes(frames))
+    return buf.getvalue()
+
+
+def transcribe_wav_local(
+    wav_bytes: bytes | None,
+    fallback_transcript: str | None = None,
+    *,
+    stt_local_url: str = "",
+) -> dict:
+    """Local-first 16 kHz WAV inspection & STT adapter.
+
+    Never transmits raw audio to external cloud APIs. If `stt_local_url` points
+    to a local Whisper / MLX-Audio HTTP server (`localhost` / `127.0.0.1` /
+    `host.docker.internal`), transcribes locally; otherwise uses sanitized
+    `fallback_transcript` (e.g. browser Web Speech stream).
+    """
+    audio_meta: dict[str, int] | None = None
+    if wav_bytes is not None:
+        audio_meta = inspect_wav(wav_bytes)
+
+    transcript = ""
+    stt_source = "client_caption"
+    if (
+        wav_bytes
+        and stt_local_url
+        and any(
+            host in stt_local_url
+            for host in ("localhost", "127.0.0.1", "host.docker.internal")
+        )
+    ):
+        try:
+            resp = httpx.post(
+                stt_local_url,
+                files={"file": ("turn.wav", wav_bytes, "audio/wav")},
+                timeout=12.0,
+            )
+            if resp.status_code == 200:
+                transcript = str(resp.json().get("text", "")).strip()
+                if transcript:
+                    stt_source = "local_mlx_stt"
+        except Exception:
+            transcript = ""
+
+    if not transcript and fallback_transcript:
+        transcript = fallback_transcript.strip()
+
+    safe_transcript = sanitize_user_text(transcript)
+    return {
+        "transcript": safe_transcript,
+        "stt_source": stt_source,
+        "audio_meta": audio_meta,
+    }
+
+
+def synthesize_spoken_reply(
+    text: str,
+    *,
+    sample_rate: int = 16000,
+    tts_local_url: str = "",
+) -> dict:
+    """Local-first 16 kHz WAV TTS synthesis with deterministic offline fallback."""
+    clean_script = sanitize_user_text(text) or "Tell me more about your vibe."
+    if tts_local_url and any(
+        host in tts_local_url
+        for host in ("localhost", "127.0.0.1", "host.docker.internal")
+    ):
+        try:
+            resp = httpx.post(
+                tts_local_url,
+                json={"input": clean_script, "response_format": "wav"},
+                timeout=10.0,
+            )
+            if resp.status_code == 200 and resp.content.startswith(b"RIFF"):
+                meta = inspect_wav(resp.content)
+                return {
+                    "audio_wav_base64": base64.b64encode(resp.content).decode("ascii"),
+                    "sample_rate_hz": meta["sample_rate_hz"],
+                    "duration_ms": meta["duration_ms"],
+                    "waveform": waveform_bars_for_text(clean_script),
+                }
+        except Exception:
+            pass
+    return synthesize_vibe_preview(clean_script, sample_rate=sample_rate)

@@ -22,6 +22,7 @@ one request should cool the provider down for every request.
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from app.core.config import Settings
@@ -196,9 +197,74 @@ class Router:
             raise ProviderNotConfigured(
                 "No LLM provider is available. Tried: "
                 + "; ".join(errors)
-                + ". Set OPENAI_API_KEY, ANTHROPIC_API_KEY, or run Ollama locally "
-                "— see .env.example."
+                + ". Run local MLX server (MLX_BASE_URL), set OPENAI_API_KEY / ANTHROPIC_API_KEY, "
+                "or run Ollama locally — see .env.example."
             )
+
+    def stream(
+        self,
+        prompt: str,
+        system: str | None = None,
+        *,
+        task: str = "voice_fast",
+    ) -> tuple[Iterator[str], str]:
+        """Return `(token_iterator, winning_provider_name)` with circuit-breaker failover."""
+        self._check_budget()
+        chain = provider_chain_for_task(self.settings, task=task)
+        errors: list[str] = []
+        for provider in chain:
+            if not provider.is_configured():
+                errors.append(f"{provider.name}: not configured")
+                continue
+            remaining = health_registry.cooldown_remaining(provider.name)
+            if remaining > 0:
+                errors.append(f"{provider.name}: in cooldown ({remaining:.0f}s left)")
+                continue
+            model_name = getattr(provider, "model", "")
+            stream_fn = getattr(provider, "stream", None)
+            if callable(stream_fn):
+                try:
+                    gen = stream_fn(prompt, system=system)
+                    first_piece = next(gen, None)
+
+                    def _chained(first: str | None, rest: Iterator[str]) -> Iterator[str]:
+                        if first is not None:
+                            yield first
+                        yield from rest
+                        health_registry.record_success(provider.name)
+                        usage_tracker.record(
+                            provider.name, model_name, provider.last_usage
+                        )
+
+                    if first_piece is None:
+                        health_registry.record_success(provider.name)
+                        return iter(()), provider.name
+                    return _chained(first_piece, gen), provider.name
+                except Exception as exc:
+                    self._failed(provider.name, exc)
+                    errors.append(f"{provider.name}: {exc}")
+                    continue
+
+            # Non-streaming provider fallback: generate & yield space-preserved word chunks
+            try:
+                text = provider.generate(prompt, system=system)
+                health_registry.record_success(provider.name)
+                usage_tracker.record(provider.name, model_name, provider.last_usage)
+                words = text.split(" ")
+
+                def _word_stream(parts: list[str]) -> Iterator[str]:
+                    for idx, w in enumerate(parts):
+                        yield w if idx == 0 else f" {w}"
+
+                return _word_stream(words), provider.name
+            except Exception as exc:
+                self._failed(provider.name, exc)
+                errors.append(f"{provider.name}: {exc}")
+                continue
+
+        raise ProviderNotConfigured(
+            "No streaming LLM provider available. Tried: " + "; ".join(errors)
+        )
 
     def _failed(self, name: str, exc: BaseException) -> None:
         rate_limited = _is_rate_limited(exc)

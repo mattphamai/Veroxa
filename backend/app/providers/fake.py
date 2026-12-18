@@ -202,6 +202,89 @@ class FakeProvider(LLMProvider):
             }
         )
 
+    def _build_extracted_vibe_dna_json(self, prompt: str) -> str:
+        speaker = _extract_field(prompt, "Speaker Name", "Alex")
+        mode = _extract_field(prompt, "Target Mode", "dating")
+        transcript = _extract_field(prompt, "Interview Transcript", prompt)
+
+        tokens = [
+            t.capitalize()
+            for t in tokenize(transcript)
+            if t not in _STOPWORDS and len(t) >= 4
+        ]
+        tags: list[str] = []
+        for tok in tokens:
+            norm = _normalize(tok.lower())
+            if norm not in {_normalize(s.lower()) for s in tags}:
+                tags.append(tok)
+            if len(tags) == 5:
+                break
+        while len(tags) < 3:
+            for fallback_tag in ("Listening Bars", "Spontaneous Plans", "Creative Craft"):
+                if fallback_tag not in tags:
+                    tags.append(fallback_tag)
+                if len(tags) >= 3:
+                    break
+
+        lower_tr = transcript.lower()
+        values = ["Follow-through", "Curiosity"]
+        if any(w in lower_tr for w in ("honest", "direct", "clear", "communicat")):
+            values.append("Emotional directness")
+        if any(w in lower_tr for w in ("craft", "music", "art", "design", "film", "cook", "climb")):
+            values.append("Creative craft")
+
+        humor = (
+            "Dry deadpan & observational banter"
+            if any(w in lower_tr for w in ("dry", "deadpan", "sarcas", "teas", "banter"))
+            else "Warm, playful riffing & quick callbacks"
+        )
+        cadence = (
+            "Short voice notes & quick pivot to a 45-minute IRL hang within a few days"
+            if any(w in lower_tr for w in ("voice", "irl", "person", "coffee", "walk", "text"))
+            else "Steady, low-pressure check-ins without endless texting marathons"
+        )
+        dealbreakers = ["Flaky last-minute cancellations", "Endless texting without meeting IRL"]
+        if "ego" in lower_tr or "rude" in lower_tr or "bartender" in lower_tr:
+            dealbreakers.insert(0, "High-ego or rude to service staff")
+        dealbreakers = dealbreakers[:3]
+
+        excerpt_src = [
+            seg.strip()
+            for seg in re.split(r"[\n|]+", transcript)
+            if len(seg.strip()) >= 18
+        ]
+        excerpts = [s[:160] for s in excerpt_src[:2]] or [
+            f"Down for {tags[0].lower()} and spontaneous weeknight plans."
+        ]
+
+        payload = {
+            "persona_headline": f"{tags[0]} & {tags[1]} energy with real-world follow-through",
+            "synthesized_bio": (
+                f"{speaker} brings {humor.lower()} around {', '.join(tags[:3]).lower()}, "
+                f"valuing {values[0].lower()} and real conversation over swipe-app small talk."
+            )[:550],
+            "core_values": values[:5],
+            "humor_style": humor,
+            "communication_cadence": cadence,
+            "attachment_boundary_signals": [
+                "Secure, direct communicator who names availability clearly",
+                "Appreciates independent creative recharge nights",
+            ],
+            "dealbreakers": dealbreakers,
+            "vibe_tags": tags[:6],
+            "who_i_am_summary": (
+                f"{speaker} ({mode} mode): {', '.join(tags)}. Values: {', '.join(values)}. "
+                f"Humor: {humor}. Cadence: {cadence}."
+            )[:510],
+            "who_i_vibe_with_summary": (
+                f"Looking for {mode} chemistry with people who value {', '.join(values)}, "
+                f"share curiosity for {', '.join(tags[:3])}, match {cadence.lower()}, "
+                f"and avoid {', '.join(dealbreakers[:2]).lower()}."
+            )[:510],
+            "opted_in_excerpts": excerpts,
+        }
+        return json.dumps(payload)
+
     def generate(self, prompt: str, system: str | None = None) -> str:
         if self.canned is not None:
             return self._track(self.canned, prompt)
@@ -217,6 +300,29 @@ class FakeProvider(LLMProvider):
                 return self._track(self._build_moderation_json(prompt), prompt)
             if schema_name == "VibeTagSuggestion":
                 return self._track(self._build_tags_json(prompt), prompt)
+            if schema_name == "ExtractedVibeDNA":
+                return self._track(self._build_extracted_vibe_dna_json(prompt), prompt)
+
+        if "/* VOICE_INTERVIEW_TURN */" in prompt:
+            turn_str = _extract_field(prompt, "Turn Number", "1")
+            latest = _extract_field(prompt, "Latest User Answer", "that energy")
+            snippet = latest[:55].strip(" .") or "that energy"
+            if turn_str == "1":
+                reply = (
+                    f"Love that — \"{snippet}\" already tells me way more than a static bio. "
+                    "When you're clicking with someone new, what's your natural humor and communication rhythm like?"
+                )
+            elif turn_str == "2":
+                reply = (
+                    "Got it — zero endless texting marathons. Last quick one: what kind of person instantly "
+                    "brings out your best side, and what's an immediate dealbreaker?"
+                )
+            else:
+                reply = (
+                    "Crystal clear — I've got a sharp read on both your vibe and who you actually click with. "
+                    "Locking in your Dual-Vector Vibe DNA now!"
+                )
+            return self._track(reply, prompt)
 
         return self._track(
             "Authentic momentum detected — lean into specific local plans and shared creative hooks.",

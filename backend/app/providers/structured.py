@@ -20,6 +20,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings
 from app.core.logging_config import get_logger
+from app.core.sanitizer import sanitize_user_text
 from app.core.tracing import start_span
 from app.providers.base import ProviderError
 from app.providers.factory import provider_chain_for_task
@@ -80,10 +81,11 @@ def generate_structured_routed(
         },
         settings=settings,
     ) as span:
+        safe_prompt = sanitize_user_text(prompt)
         schema_json = json.dumps(schema.model_json_schema())
         full_prompt = (
             f"/* SCHEMA_NAME: {schema.__name__} */\n"
-            f"{prompt}\n\n"
+            f"{safe_prompt}\n\n"
             "Respond with a single valid JSON object matching this exact JSON "
             f"schema — no prose, no markdown code fences:\n{schema_json}"
         )

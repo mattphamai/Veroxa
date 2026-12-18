@@ -3,12 +3,19 @@ import type {
   ChatMessage,
   ChatRecap,
   CompatibilityResponse,
+  DailySlateResponse,
   DiscoverCandidate,
   MatchItem,
+  MessageKind,
+  OnboardingCompleteResponse,
+  OnboardingSessionOut,
+  OnboardingTurnResponse,
+  PacingSignal,
   PostKind,
   Profile,
   TagSuggestionResponse,
   VibePost,
+  VoiceOpenerPreview,
   VoicePreview,
   WingmanResponse,
 } from "./types";
@@ -53,6 +60,46 @@ export const roxaApi = {
   getMe: (viewerId: string) =>
     apiFetch<Profile>("/api/v1/profiles/me", viewerId),
 
+  // --- Voice-First Onboarding ("Zero Typing" Spoken Vibe Interview) ---
+  startOnboarding: (viewerId: string, mode: ActiveMode) =>
+    apiFetch<OnboardingSessionOut>("/api/v1/onboarding/session", viewerId, {
+      method: "POST",
+      body: JSON.stringify({ mode }),
+    }),
+
+  submitOnboardingTurn: (
+    viewerId: string,
+    payload: {
+      session_id: string;
+      audio_wav_base64?: string | null;
+      transcript?: string | null;
+      store_audio_consent?: boolean;
+      store_excerpts_consent?: boolean;
+    }
+  ) =>
+    apiFetch<OnboardingTurnResponse>("/api/v1/onboarding/turn", viewerId, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  completeOnboarding: (
+    viewerId: string,
+    payload: {
+      session_id: string;
+      store_audio_consent?: boolean;
+      store_excerpts_consent?: boolean;
+    }
+  ) =>
+    apiFetch<OnboardingCompleteResponse>(
+      "/api/v1/onboarding/complete",
+      viewerId,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  // --- Vibe Feed & Hangouts ---
   getFeed: (
     viewerId: string,
     mode: ActiveMode,
@@ -100,6 +147,18 @@ export const roxaApi = {
       viewerId
     ),
 
+  // --- Dual-Vector Daily Slate & Semantic Discovery ---
+  getDailySlate: (viewerId: string, mode: ActiveMode, slateSize = 4) => {
+    const params = new URLSearchParams({
+      mode,
+      slate_size: String(slateSize),
+    });
+    return apiFetch<DailySlateResponse>(
+      `/api/v1/discover/slate?${params.toString()}`,
+      viewerId
+    );
+  },
+
   discoverPeople: (viewerId: string, mode: ActiveMode, q: string = "") => {
     const params = new URLSearchParams({ mode });
     if (q.trim()) params.set("q", q.trim());
@@ -127,6 +186,7 @@ export const roxaApi = {
       }),
     }),
 
+  // --- Real-Time Chat, Voice Notes & Anti-Ghosting Pacing ---
   listMessages: (viewerId: string, matchId: string) =>
     apiFetch<ChatMessage[]>(`/api/v1/chat/${matchId}/messages`, viewerId),
 
@@ -134,11 +194,43 @@ export const roxaApi = {
     viewerId: string,
     matchId: string,
     content: string,
-    isAiIcebreaker = false
+    isAiIcebreaker = false,
+    messageKind: MessageKind = "text"
   ) =>
     apiFetch<ChatMessage>(`/api/v1/chat/${matchId}/messages`, viewerId, {
       method: "POST",
-      body: JSON.stringify({ content, is_ai_icebreaker: isAiIcebreaker }),
+      body: JSON.stringify({
+        content,
+        is_ai_icebreaker: isAiIcebreaker,
+        message_kind: messageKind,
+      }),
+    }),
+
+  getMessageVoicePreview: (
+    viewerId: string,
+    matchId: string,
+    messageId: string
+  ) =>
+    apiFetch<VoicePreview>(
+      `/api/v1/chat/${matchId}/messages/${messageId}/voice-preview`,
+      viewerId
+    ),
+
+  getChatPacing: (viewerId: string, matchId: string) =>
+    apiFetch<PacingSignal>(`/api/v1/chat/${matchId}/pacing`, viewerId),
+
+  sendVoiceCheckin: (
+    viewerId: string,
+    matchId: string,
+    payload: {
+      action?: "propose" | "accept";
+      duration_minutes?: number;
+      topic_hook?: string;
+    }
+  ) =>
+    apiFetch<ChatMessage>(`/api/v1/chat/${matchId}/checkin`, viewerId, {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 
   recapChat: (viewerId: string, matchId: string) =>
@@ -166,6 +258,12 @@ export const roxaApi = {
         target_user_id: targetUserId,
         match_id: matchId || null,
       }),
+    }),
+
+  previewWingmanVoiceOpener: (viewerId: string, text: string) =>
+    apiFetch<VoiceOpenerPreview>("/api/v1/ai/wingman/voice-opener", viewerId, {
+      method: "POST",
+      body: JSON.stringify({ text }),
     }),
 
   suggestTags: (viewerId: string, content: string) =>

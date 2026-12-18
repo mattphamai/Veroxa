@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.core.config import Settings
+from app.core.sanitizer import sanitize_text_list
 from app.core.tracing import start_span
 from app.providers.base import ProviderError
 from app.providers.factory import generate_with_fallback
@@ -39,7 +40,7 @@ def summarize_chat_thread(settings: Settings, messages: list[str]) -> RecapResul
                 message_count=0,
                 latency_ms=0,
             )
-        joined = "\n".join(messages[-30:])
+        joined = "\n".join(sanitize_text_list(messages[-30:]))
         prompt = f"Recap this Roxa chat thread in 2-3 concise bullets:\n\n{joined}"
         try:
             text, provider, latency = generate_with_fallback(

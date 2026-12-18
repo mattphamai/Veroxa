@@ -7,6 +7,7 @@ import {
   Compass,
   Flame,
   MessageCircleHeart,
+  Mic,
   Plus,
   Sparkles,
   Zap,
@@ -25,6 +26,7 @@ interface NavigationShellProps {
   personas: Profile[];
   onSwitchPersona: (userId: string) => void;
   onOpenComposer: () => void;
+  onOpenVoiceOnboarding?: () => void;
   unreadMatchesCount: number;
   children: React.ReactNode;
 }
@@ -38,6 +40,7 @@ export function NavigationShell({
   personas,
   onSwitchPersona,
   onOpenComposer,
+  onOpenVoiceOnboarding,
   unreadMatchesCount,
   children,
 }: NavigationShellProps) {
@@ -50,8 +53,8 @@ export function NavigationShell({
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }[] = [
+    { id: "discover", label: "Daily Slate", icon: Compass },
     { id: "feed", label: "Vibe Feed", icon: Flame },
-    { id: "discover", label: "AI Matchmaker", icon: Compass },
     { id: "hangouts", label: "Local Hangouts", icon: CalendarHeart },
     {
       id: "chat",
@@ -95,7 +98,7 @@ export function NavigationShell({
                     roxa
                   </span>
                   <span className="ml-1.5 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-                    sf live
+                    3.0 voice
                   </span>
                 </div>
               </div>
@@ -146,18 +149,29 @@ export function NavigationShell({
               })}
             </nav>
 
-            {/* Drop a Vibe / Hangout CTA */}
-            <button
-              onClick={onOpenComposer}
-              className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-lg transition-all hover:scale-[1.01] active:scale-[0.99] ${
-                isDating
-                  ? "bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-600 shadow-rose-500/25"
-                  : "bg-gradient-to-r from-cyan-500 via-blue-500 to-violet-600 shadow-cyan-500/25"
-              }`}
-            >
-              <Plus className="h-4 w-4" />
-              Drop Vibe / Hangout
-            </button>
+            {/* Zero-Typing Voice Interview + Drop Vibe CTAs */}
+            <div className="space-y-2">
+              {onOpenVoiceOnboarding && (
+                <button
+                  onClick={onOpenVoiceOnboarding}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+                >
+                  <Mic className="h-3.5 w-3.5 text-emerald-300" />
+                  Voice Vibe Interview
+                </button>
+              )}
+              <button
+                onClick={onOpenComposer}
+                className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-lg transition-all hover:scale-[1.01] active:scale-[0.99] ${
+                  isDating
+                    ? "bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-600 shadow-rose-500/25"
+                    : "bg-gradient-to-r from-cyan-500 via-blue-500 to-violet-600 shadow-cyan-500/25"
+                }`}
+              >
+                <Plus className="h-4 w-4" />
+                Drop Vibe / Hangout
+              </button>
+            </div>
           </div>
 
           {/* Active Persona Switcher */}
@@ -271,8 +285,17 @@ export function NavigationShell({
                 </button>
               </div>
 
-              {/* Mobile Actions: Composer + Persona */}
+              {/* Mobile Actions: Voice Interview + Composer + Persona */}
               <div className="flex items-center gap-2 md:hidden">
+                {onOpenVoiceOnboarding && (
+                  <button
+                    onClick={onOpenVoiceOnboarding}
+                    aria-label="Voice Vibe Interview"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400/40 bg-emerald-500/20 text-emerald-200"
+                  >
+                    <Mic className="h-4 w-4" />
+                  </button>
+                )}
                 <button
                   onClick={onOpenComposer}
                   aria-label="Drop Vibe"

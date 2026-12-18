@@ -5,7 +5,7 @@ Vector embeddings live in Qdrant; PostgreSQL owns relational state
 """
 from __future__ import annotations
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -37,3 +37,23 @@ def make_engine(database_url: str):
 
 def make_session_factory(engine):
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def ensure_v3_columns(sync_conn) -> None:
+    """Idempotently add Roxa 3.0 columns on pre-existing SQLite/Postgres databases."""
+    insp = inspect(sync_conn)
+    tables = set(insp.get_table_names())
+    if "profiles" in tables:
+        prof_cols = {c["name"] for c in insp.get_columns("profiles")}
+        if "vibe_dna_json" not in prof_cols:
+            sync_conn.execute(
+                text("ALTER TABLE profiles ADD COLUMN vibe_dna_json JSON")
+            )
+    if "messages" in tables:
+        msg_cols = {c["name"] for c in insp.get_columns("messages")}
+        if "message_kind" not in msg_cols:
+            sync_conn.execute(
+                text(
+                    "ALTER TABLE messages ADD COLUMN message_kind VARCHAR(24) DEFAULT 'text'"
+                )
+            )

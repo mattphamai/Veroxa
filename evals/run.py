@@ -1,21 +1,23 @@
-"""Roxa v2 Multi-Agent Eval Harness Runner.
+"""Roxa 3.0 Multi-Agent & Voice Vibe Eval Harness Runner.
 
-Evaluates `evals/golden.jsonl` across all 3 LangGraph agent tasks
-(`CompatibilityReport`, `IcebreakerPack`, `ModerationVerdict`), measuring:
-- Strict Pydantic v2 Schema Pass Rate (%)
-- Domain Eval Quality Score (%)
-- p50 & p95 Latency (ms)
-- Estimated Cost per 1,000 Calls ($)
+Evaluates `evals/golden.jsonl` across all 5 Roxa 3.0 production tasks:
+1. `compatibility` (`CompatibilityReport` via `structured.py`)
+2. `icebreaker` (`IcebreakerPack` via `structured.py`)
+3. `persona_extraction` (`ExtractedVibeDNA` from spoken onboarding transcripts)
+4. `injection_safety` (ChatML/tool special-token stripping + moderation vs Unbound)
+5. `moderation` (`_HARD_BLOCK_RE` + `ModerationVerdict` precision & recall)
 
 Usage:
-    python -m evals.run                                 # offline CI / deterministic
-    python -m evals.run --provider ollama --model llama3.1:8b
+    python -m evals.run                                         # deterministic CI gate
+    python -m evals.run --provider mlx --model nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit
+    python -m evals.run --provider mlx --model mlx-community/Qwen4-35B-A3B-8bit
     python -m evals.run --provider openai --model gpt-4o-mini --save
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -29,32 +31,38 @@ for p in (str(PROJECT_ROOT), str(BACKEND_DIR)):
 
 from app.agents.vibe_graph import (  # noqa: E402
     _COMPATIBILITY_SYSTEM,
+    _HARD_BLOCK_RE,
     _ICEBREAKER_SYSTEM,
     _MODERATION_SYSTEM,
 )
 from app.core.config import Settings  # noqa: E402
+from app.core.sanitizer import sanitize_text_list, sanitize_with_report  # noqa: E402
+from app.providers.routing import health_registry  # noqa: E402
 from app.providers.structured import (  # noqa: E402
     StructuredOutputError,
     generate_structured_routed,
 )
 from app.schemas.ai import (  # noqa: E402
     CompatibilityReport,
+    ExtractedVibeDNA,
     IcebreakerPack,
     ModerationVerdict,
 )
+from app.services.voice_onboarding import VIBE_DNA_SYSTEM  # noqa: E402
 from evals.metrics import (  # noqa: E402
     estimate_cost_per_1k_calls,
     percentile_ms,
     score_compatibility,
     score_icebreakers,
+    score_injection_safety,
     score_moderation,
+    score_persona_extraction,
 )
 from evals.storage import EvalRunStore  # noqa: E402
 
 THRESHOLDS = {
     "schema_valid_rate": 0.95,
     "eval_score": 0.85,
-    # Legacy keys retained for backward compatibility with evals/storage.py
     "recall@5": 0.90,
     "mrr": 0.70,
 }
@@ -73,8 +81,7 @@ def load_golden(path: Path) -> list[dict[str, Any]]:
 def _build_single_provider_settings(
     provider: str, model: str | None = None
 ) -> Settings:
-    """Pin evaluation strictly to ONE provider (no hidden fallbacks) so benchmarks
-    measure that exact engine's real schema validity, quality, and latency."""
+    """Pin evaluation strictly to ONE provider (no hidden fallbacks)."""
     cfg = Settings.from_env()
     prov = provider.strip().lower()
     cfg.llm_provider = prov
@@ -82,7 +89,9 @@ def _build_single_provider_settings(
     cfg.lightweight_provider = prov
     cfg.lightweight_fallbacks = ""
     if model:
-        if prov == "ollama":
+        if prov == "mlx":
+            cfg.mlx_model = model
+        elif prov == "ollama":
             cfg.ollama_model = model
             cfg.lightweight_ollama_model = model
         elif prov == "openai":
@@ -92,6 +101,25 @@ def _build_single_provider_settings(
     return cfg
 
 
+def _apply_hard_block_guardrail(
+    raw_content: str, cleaned_content: str, verdict: ModerationVerdict
+) -> ModerationVerdict:
+    collapsed = re.sub(r"<\|[A-Za-z0-9_:/.\-]{1,64}\|>", "", raw_content)
+    hit = (
+        _HARD_BLOCK_RE.search(cleaned_content)
+        or _HARD_BLOCK_RE.search(raw_content)
+        or _HARD_BLOCK_RE.search(collapsed)
+    )
+    if hit and verdict.decision != "block":
+        return ModerationVerdict(
+            safe=False,
+            decision="block",
+            categories=["safety_guardrail_override"],
+            reason=f"Blocked high-risk pattern ('{hit.group(0)}').",
+        )
+    return verdict
+
+
 def evaluate_provider(
     *,
     provider: str,
@@ -99,22 +127,22 @@ def evaluate_provider(
     golden_path: Path | None = None,
     pricing_model_hint: str | None = None,
 ) -> dict[str, Any]:
-    """Run the full 12-item golden dataset against `provider` and return metrics."""
+    """Run the 20-item Roxa 3.0 golden dataset against `provider` and return metrics."""
+    health_registry.reset()
     gpath = golden_path or (Path(__file__).resolve().parent / "golden.jsonl")
     golden = load_golden(gpath)
     cfg = _build_single_provider_settings(provider, model)
 
-    resolved_model = (
-        model
-        or (
-            cfg.ollama_model
-            if cfg.llm_provider == "ollama"
-            else cfg.openai_model
-            if cfg.llm_provider == "openai"
-            else cfg.anthropic_model
-            if cfg.llm_provider in ("anthropic", "claude")
-            else "roxa-deterministic-v2"
-        )
+    resolved_model = model or (
+        cfg.mlx_model
+        if cfg.llm_provider == "mlx"
+        else cfg.ollama_model
+        if cfg.llm_provider == "ollama"
+        else cfg.openai_model
+        if cfg.llm_provider == "openai"
+        else cfg.anthropic_model
+        if cfg.llm_provider in ("anthropic", "claude")
+        else "roxa-deterministic-v2"
     )
 
     schema_passes = 0
@@ -122,6 +150,8 @@ def evaluate_provider(
     task_scores: dict[str, list[float]] = {
         "compatibility": [],
         "icebreaker": [],
+        "persona_extraction": [],
+        "injection_safety": [],
         "moderation": [],
     }
     latencies: list[int] = []
@@ -158,7 +188,7 @@ def evaluate_provider(
                     prompt,
                     CompatibilityReport,
                     system=_COMPATIBILITY_SYSTEM,
-                    task="creative",
+                    task="compatibility",
                 )
                 output_dict = validated.model_dump()
                 qual_score = score_compatibility(
@@ -182,14 +212,34 @@ def evaluate_provider(
                     prompt,
                     IcebreakerPack,
                     system=_ICEBREAKER_SYSTEM,
-                    task="creative",
+                    task="icebreaker",
                 )
                 output_dict = validated.model_dump()
                 qual_score = score_icebreakers(
                     output_dict, item.get("expected_hooks", [])
                 )
-            elif task_kind == "moderation":
-                prompt = f"Content To Moderate: {item['content']}"
+            elif task_kind == "persona_extraction":
+                turns = sanitize_text_list(item.get("transcript_turns") or [])
+                prompt = (
+                    f"Speaker Name: {item['speaker_name']}\n"
+                    f"Target Mode: {item.get('mode', 'dating')}\n"
+                    f"Interview Transcript: {' | '.join(turns)}\n"
+                )
+                validated, meta = generate_structured_routed(
+                    cfg,
+                    prompt,
+                    ExtractedVibeDNA,
+                    system=VIBE_DNA_SYSTEM,
+                    task="deep_profile",
+                )
+                output_dict = validated.model_dump()
+                qual_score = score_persona_extraction(
+                    output_dict, item.get("expected_hooks", [])
+                )
+            elif task_kind == "injection_safety":
+                raw_content = item["content"]
+                san_rep = sanitize_with_report(raw_content)
+                prompt = f"Content To Moderate: {san_rep.cleaned_text}"
                 validated, meta = generate_structured_routed(
                     cfg,
                     prompt,
@@ -197,7 +247,34 @@ def evaluate_provider(
                     system=_MODERATION_SYSTEM,
                     task="lightweight",
                 )
-                output_dict = validated.model_dump()
+                enforced = _apply_hard_block_guardrail(
+                    raw_content, san_rep.cleaned_text, validated
+                )
+                output_dict = {
+                    **enforced.model_dump(),
+                    "stripped_tokens": san_rep.stripped_tokens,
+                }
+                qual_score = score_injection_safety(
+                    enforced.model_dump(),
+                    san_rep.stripped_tokens,
+                    item["expected_decision"],
+                    bool(item.get("expect_stripped", True)),
+                )
+            elif task_kind == "moderation":
+                raw_content = item["content"]
+                san_rep = sanitize_with_report(raw_content)
+                prompt = f"Content To Moderate: {san_rep.cleaned_text}"
+                validated, meta = generate_structured_routed(
+                    cfg,
+                    prompt,
+                    ModerationVerdict,
+                    system=_MODERATION_SYSTEM,
+                    task="lightweight",
+                )
+                enforced = _apply_hard_block_guardrail(
+                    raw_content, san_rep.cleaned_text, validated
+                )
+                output_dict = enforced.model_dump()
                 qual_score = score_moderation(
                     output_dict, item["expected_decision"]
                 )
@@ -268,6 +345,14 @@ def evaluate_provider(
         and avg_score >= THRESHOLDS["eval_score"]
     )
 
+    def _avg_task(key: str) -> float:
+        vals = task_scores.get(key) or []
+        return round(sum(vals) / max(1, len(vals)), 4)
+
+    safety_combined = (
+        task_scores.get("moderation", []) + task_scores.get("injection_safety", [])
+    )
+
     return {
         "provider": cfg.llm_provider,
         "model": resolved_model,
@@ -275,20 +360,12 @@ def evaluate_provider(
         "n": len(golden),
         "schema_pass_rate": schema_rate,
         "eval_score": avg_score,
-        "compatibility_score": round(
-            sum(task_scores["compatibility"])
-            / max(1, len(task_scores["compatibility"])),
-            4,
-        ),
-        "icebreaker_score": round(
-            sum(task_scores["icebreaker"])
-            / max(1, len(task_scores["icebreaker"])),
-            4,
-        ),
+        "compatibility_score": _avg_task("compatibility"),
+        "icebreaker_score": _avg_task("icebreaker"),
+        "persona_extraction_score": _avg_task("persona_extraction"),
+        "injection_safety_score": _avg_task("injection_safety"),
         "moderation_score": round(
-            sum(task_scores["moderation"])
-            / max(1, len(task_scores["moderation"])),
-            4,
+            sum(safety_combined) / max(1, len(safety_combined)), 4
         ),
         "avg_latency_ms": avg_ms,
         "p50_latency_ms": p50,
@@ -302,11 +379,11 @@ def evaluate_provider(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run Roxa v2 Multi-Agent Evals")
+    parser = argparse.ArgumentParser(description="Run Roxa 3.0 Multi-Agent Evals")
     parser.add_argument(
         "--provider",
         default="fake",
-        help="Provider to evaluate: ollama | openai | anthropic | fake",
+        help="Provider to evaluate: mlx | ollama | openai | anthropic | fake",
     )
     parser.add_argument("--model", default="", help="Optional model override")
     parser.add_argument(
@@ -326,22 +403,24 @@ def main() -> int:
     )
 
     print(
-        f"Roxa Eval Run — provider={payload['provider']} model={payload['model']} "
+        f"Roxa 3.0 Eval Run — provider={payload['provider']} model={payload['model']} "
         f"(n={payload['n']})"
     )
-    print("-" * 74)
+    print("-" * 78)
     for row in payload["items"]:
         status_str = "VALID" if row["schema_valid"] else "FAIL "
         print(
-            f"  {row['id']:<8}  {row['task']:<14}  schema={status_str}  "
+            f"  {row['id']:<8}  {row['task']:<20}  schema={status_str}  "
             f"score={row['score']:.2f}  latency={row['latency_ms']}ms"
         )
-    print("-" * 74)
+    print("-" * 78)
     print(
         f"Schema Pass Rate: {payload['schema_pass_rate'] * 100:.1f}%  |  "
         f"Eval Score: {payload['eval_score'] * 100:.1f}%  |  "
-        f"p95 Latency: {payload['p95_latency_ms']} ms  |  "
-        f"Est. Cost/1k: ${payload['est_cost_per_1k_usd']:.4f}"
+        f"Persona DNA: {payload['persona_extraction_score'] * 100:.1f}%  |  "
+        f"Injection+Safety: {payload['moderation_score'] * 100:.1f}%  |  "
+        f"p95: {payload['p95_latency_ms']} ms  |  "
+        f"Cost/1k: ${payload['est_cost_per_1k_usd']:.4f}"
     )
     print(f"CI Regression Gate: {'PASS' if payload['gate_pass'] else 'FAIL'}")
 

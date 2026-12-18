@@ -4,11 +4,16 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
+  Clock,
   Cpu,
   FileText,
+  Mic,
+  PhoneCall,
+  Play,
   Send,
   ShieldCheck,
   Sparkles,
+  Volume2,
   Wifi,
   X,
 } from "lucide-react";
@@ -18,6 +23,8 @@ import type {
   ChatMessage,
   ChatRecap,
   MatchItem,
+  MessageKind,
+  PacingSignal,
   WingmanResponse,
 } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -54,6 +61,11 @@ export function LiveChatView({
   const [wingmanOpen, setWingmanOpen] = useState(true);
   const [wingman, setWingman] = useState<WingmanResponse | null>(null);
   const [loadingWingman, setLoadingWingman] = useState(false);
+  const [playingVoiceIdx, setPlayingVoiceIdx] = useState<string | null>(null);
+
+  // Mutual Pacing & Voice Check-In State
+  const [pacing, setPacing] = useState<PacingSignal | null>(null);
+  const [sendingCheckin, setSendingCheckin] = useState(false);
 
   // Thread Recap State
   const [recap, setRecap] = useState<ChatRecap | null>(null);
@@ -71,6 +83,7 @@ export function LiveChatView({
     let closed = false;
     setRecap(null);
     setWingman(null);
+    setPacing(null);
     setModerationWarning(null);
     setPartnerTyping(false);
 
@@ -135,6 +148,21 @@ export function LiveChatView({
     };
   }, [activeMatch?.id, viewerId]);
 
+  // Refresh Anti-Ghosting Mutual Pacing signals whenever thread updates
+  useEffect(() => {
+    if (!activeMatch) return;
+    let cancelled = false;
+    roxaApi
+      .getChatPacing(viewerId, activeMatch.id)
+      .then((p) => {
+        if (!cancelled) setPacing(p);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeMatch?.id, viewerId, messages.length]);
+
   // Auto-scroll on new messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -182,7 +210,11 @@ export function LiveChatView({
     }
   }
 
-  async function sendText(content: string, isAiIcebreaker = false) {
+  async function sendText(
+    content: string,
+    isAiIcebreaker = false,
+    messageKind: MessageKind = "text"
+  ) {
     if (!activeMatch || !content.trim()) return;
     setModerationWarning(null);
     const trimmed = content.trim();
@@ -190,31 +222,82 @@ export function LiveChatView({
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(
         JSON.stringify({
-          type: "message",
+          type: messageKind === "text" ? "message" : messageKind,
+          message_kind: messageKind,
           content: trimmed,
           is_ai_icebreaker: isAiIcebreaker,
         })
       );
-      setDraft("");
+      if (messageKind === "text") setDraft("");
       return;
     }
 
-    // Graceful HTTP fallback if WS disconnected
     try {
       const saved = await roxaApi.sendMessageRest(
         viewerId,
         activeMatch.id,
         trimmed,
-        isAiIcebreaker
+        isAiIcebreaker,
+        messageKind
       );
       setMessages((prev) =>
         prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]
       );
-      setDraft("");
+      if (messageKind === "text") setDraft("");
     } catch (err) {
       setModerationWarning(
         err instanceof Error ? err.message : "Message blocked by Safety Guard"
       );
+    }
+  }
+
+  async function handlePreviewWingmanAudio(text: string, key: string) {
+    try {
+      setPlayingVoiceIdx(key);
+      const res = await roxaApi.previewWingmanVoiceOpener(viewerId, text);
+      const audio = new Audio(`data:audio/wav;base64,${res.audio_wav_base64}`);
+      audio.onended = () => setPlayingVoiceIdx(null);
+      await audio.play();
+    } catch {
+      setPlayingVoiceIdx(null);
+    }
+  }
+
+  async function handlePlayMessageVoiceNote(msgId: string) {
+    if (!activeMatch) return;
+    try {
+      setPlayingVoiceIdx(msgId);
+      const res = await roxaApi.getMessageVoicePreview(
+        viewerId,
+        activeMatch.id,
+        msgId
+      );
+      const audio = new Audio(`data:audio/wav;base64,${res.audio_wav_base64}`);
+      audio.onended = () => setPlayingVoiceIdx(null);
+      await audio.play();
+    } catch {
+      setPlayingVoiceIdx(null);
+    }
+  }
+
+  async function handleSendCheckin(action: "propose" | "accept" = "propose") {
+    if (!activeMatch || sendingCheckin) return;
+    try {
+      setSendingCheckin(true);
+      const saved = await roxaApi.sendVoiceCheckin(viewerId, activeMatch.id, {
+        action,
+        duration_minutes: 5,
+        topic_hook: pacing?.suggested_checkin_topic || "",
+      });
+      setMessages((prev) =>
+        prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]
+      );
+    } catch (err) {
+      setModerationWarning(
+        err instanceof Error ? err.message : "Could not send Voice Check-In card"
+      );
+    } finally {
+      setSendingCheckin(false);
     }
   }
 
@@ -235,8 +318,8 @@ export function LiveChatView({
     return (
       <div className="glass-panel rounded-3xl p-12 text-center">
         <p className="text-sm text-zinc-400">
-          No active sparks yet — head to Vibe Feed or AI Matchmaker to spark a
-          conversation!
+          No active sparks yet — head to Daily Slate or Vibe Feed to start a
+          spoken conversation!
         </p>
       </div>
     );
@@ -283,7 +366,7 @@ export function LiveChatView({
                   </div>
                   <p className="mt-0.5 truncate text-xs text-zinc-400">
                     {m.last_message_preview ||
-                      `Matched in ${m.mode} mode • Say hi!`}
+                      `Matched in ${m.mode} mode • Send a voice opener!`}
                   </p>
                 </div>
               </button>
@@ -292,7 +375,7 @@ export function LiveChatView({
         </div>
       </div>
 
-      {/* Right Active WebSocket Chat Room + AI Wingman Coach */}
+      {/* Right Active WebSocket Chat Room + Anti-Ghosting Pacing + AI Wingman */}
       <div className="glass-panel flex flex-col overflow-hidden rounded-3xl lg:col-span-8">
         {/* Chat Room Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.02] px-5 py-3.5">
@@ -326,7 +409,15 @@ export function LiveChatView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => handleSendCheckin("propose")}
+              disabled={sendingCheckin}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              <PhoneCall className="h-3.5 w-3.5 text-emerald-300" />
+              5-Min Voice Check-In
+            </button>
             <button
               onClick={handleRecap}
               disabled={loadingRecap}
@@ -357,6 +448,28 @@ export function LiveChatView({
             </button>
           </div>
         </div>
+
+        {/* Anti-Ghosting Mutual Pacing Signal Bar */}
+        {pacing && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-emerald-950/20 px-5 py-2.5 text-xs">
+            <div className="flex items-center gap-2 text-zinc-200">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                {pacing.reciprocity_status.replace("_", " ")}
+              </span>
+              <span className="text-zinc-300">{pacing.anti_ghosting_nudge}</span>
+            </div>
+            {pacing.ready_for_voice_checkin && (
+              <button
+                type="button"
+                onClick={() => handleSendCheckin("propose")}
+                className="shrink-0 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/35"
+              >
+                Drop Check-In Card →
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Optional Chat Recap Banner */}
         {recap && (
@@ -393,9 +506,42 @@ export function LiveChatView({
         )}
 
         {/* Messages Stream */}
-        <div className="flex-1 space-y-3 overflow-y-auto p-5 max-h-[380px]">
+        <div className="flex-1 space-y-3 overflow-y-auto p-5 max-h-[370px]">
           {messages.map((msg) => {
             const mine = msg.sender_id === viewerId;
+            const kind = msg.message_kind || "text";
+
+            if (kind === "voice_checkin") {
+              return (
+                <div
+                  key={msg.id}
+                  className="mx-auto max-w-md rounded-2xl border border-emerald-400/35 bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-cyan-500/15 p-3.5 text-xs text-emerald-100"
+                >
+                  <div className="flex items-center justify-between gap-2 font-bold text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <PhoneCall className="h-3.5 w-3.5" />
+                      Low-Friction Voice Check-In Card
+                    </span>
+                    <span className="text-[10px] uppercase text-emerald-400">
+                      Anti-Ghosting
+                    </span>
+                  </div>
+                  <p className="mt-1.5 leading-relaxed text-zinc-100">
+                    {msg.content}
+                  </p>
+                  {!mine && !msg.content.includes("accepted") && (
+                    <button
+                      type="button"
+                      onClick={() => handleSendCheckin("accept")}
+                      className="mt-2.5 w-full rounded-xl bg-emerald-400 py-1.5 text-xs font-bold text-black transition hover:bg-emerald-300"
+                    >
+                      Accept 5-Min Voice Check-In
+                    </button>
+                  )}
+                </div>
+              );
+            }
+
             return (
               <div
                 key={msg.id}
@@ -412,11 +558,29 @@ export function LiveChatView({
                       : "border border-white/10 bg-white/[0.06] text-zinc-100"
                   }`}
                 >
+                  {kind === "voice_note" && (
+                    <div className="mb-1.5 flex items-center justify-between gap-3 border-b border-white/15 pb-1.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => handlePlayMessageVoiceNote(msg.id)}
+                        className="inline-flex items-center gap-1.5 font-bold hover:opacity-85"
+                      >
+                        <Play className="h-3 w-3 fill-current" />
+                        {playingVoiceIdx === msg.id
+                          ? "Playing 16 kHz..."
+                          : "Play Voice Note"}
+                      </button>
+                      <span className="inline-flex items-center gap-1 opacity-80">
+                        <Volume2 className="h-3 w-3" />
+                        16 kHz WAV
+                      </span>
+                    </div>
+                  )}
                   {msg.content}
                 </div>
                 {msg.is_ai_icebreaker && (
                   <span className="mt-1 text-[10px] text-violet-300">
-                    ✨ Sent via AI Wingman
+                    ✨ {kind === "voice_note" ? "Voice Opener" : "Sent"} via AI Wingman
                   </span>
                 )}
               </div>
@@ -436,13 +600,13 @@ export function LiveChatView({
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Collapsible AI Wingman / Icebreaker Coach Drawer */}
+        {/* Collapsible AI Wingman / Voice-Note-First Opener Drawer */}
         {wingmanOpen && (
           <div className="border-t border-violet-500/25 bg-gradient-to-b from-violet-950/35 to-[#0D0D15] px-5 py-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-violet-200">
                 <Bot className="h-4 w-4 text-violet-400" />
-                AI Wingman Coach (Grounded in {activeMatch.partner.display_name.split(" ")[0]}&apos;s Posts)
+                Voice-First AI Wingman (Grounded in Both Spoken Vibe Transcripts)
               </div>
               {wingman && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-medium text-emerald-300">
@@ -459,39 +623,55 @@ export function LiveChatView({
             ) : wingman ? (
               <div className="mt-2.5 space-y-2">
                 <div className="grid gap-2 sm:grid-cols-3">
-                  {wingman.icebreakers.options.map((opt, idx) => (
-                    <div
-                      key={idx}
-                      className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/40 p-3 transition hover:border-violet-400/40"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-300">
-                            {opt.style.replace("_", " ")}
-                          </span>
+                  {wingman.icebreakers.options.map((opt, idx) => {
+                    const key = `wm_${idx}`;
+                    return (
+                      <div
+                        key={idx}
+                        className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/40 p-3 transition hover:border-violet-400/40"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-300">
+                              {opt.style.replace("_", " ")}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handlePreviewWingmanAudio(opt.message, key)
+                              }
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-fuchsia-300 hover:text-white"
+                            >
+                              <Play className="h-2.5 w-2.5 fill-current" />
+                              {playingVoiceIdx === key ? "Playing..." : "16k WAV"}
+                            </button>
+                          </div>
+                          <p className="mt-1.5 text-xs leading-relaxed text-zinc-200">
+                            &ldquo;{opt.message}&rdquo;
+                          </p>
                         </div>
-                        <p className="mt-1.5 text-xs leading-relaxed text-zinc-200">
-                          &ldquo;{opt.message}&rdquo;
-                        </p>
+                        <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-white/[0.06] pt-2">
+                          <button
+                            type="button"
+                            onClick={() => sendText(opt.message, true, "text")}
+                            className="text-[11px] font-medium text-zinc-400 hover:text-white"
+                          >
+                            Text
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              sendText(opt.message, true, "voice_note")
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg bg-violet-500/25 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/40"
+                          >
+                            <Mic className="h-3 w-3" />
+                            Send Voice Note
+                          </button>
+                        </div>
                       </div>
-                      <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-white/[0.06] pt-2">
-                        <button
-                          type="button"
-                          onClick={() => setDraft(opt.message)}
-                          className="text-[11px] font-medium text-zinc-400 hover:text-white"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => sendText(opt.message, true)}
-                          className="rounded-lg bg-violet-500/25 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/40"
-                        >
-                          Send 1-Tap →
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
@@ -512,7 +692,7 @@ export function LiveChatView({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            sendText(draft, false);
+            sendText(draft, false, "text");
           }}
           className="flex items-center gap-2 border-t border-white/[0.08] bg-[#0B0B11] p-3.5"
         >
@@ -520,9 +700,23 @@ export function LiveChatView({
             type="text"
             value={draft}
             onChange={(e) => handleInputChange(e.target.value)}
-            placeholder={`Message ${activeMatch.partner.display_name.split(" ")[0]}...`}
+            placeholder={`Message or send a voice note to ${activeMatch.partner.display_name.split(" ")[0]}...`}
             className="flex-1 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-white/25 focus:outline-none"
           />
+          <button
+            type="button"
+            disabled={!draft.trim()}
+            title="Send as 16 kHz Voice Note"
+            onClick={() => {
+              const txt = draft;
+              setDraft("");
+              void sendText(txt, false, "voice_note");
+            }}
+            className="flex h-10 items-center gap-1 rounded-2xl border border-fuchsia-400/35 bg-fuchsia-500/15 px-3 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/25 disabled:opacity-40"
+          >
+            <Mic className="h-3.5 w-3.5" />
+            Voice
+          </button>
           <button
             type="submit"
             disabled={!draft.trim()}

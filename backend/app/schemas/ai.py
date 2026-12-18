@@ -1,4 +1,4 @@
-"""Strict Pydantic v2 schemas for Roxa's Multi-Agent LLM structured outputs."""
+"""Strict Pydantic v2 schemas for Roxa 3.0 Multi-Agent & Voice Vibe structured outputs."""
 from __future__ import annotations
 
 from typing import Literal
@@ -55,3 +55,21 @@ class VibeTagSuggestion(BaseModel):
 
     tags: list[str] = Field(min_length=1, max_length=6)
     vibe_energy: str = Field(min_length=3, max_length=64)
+
+
+class ExtractedVibeDNA(BaseModel):
+    """Structured persona & dual-vector profile extracted from a spoken onboarding interview."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    persona_headline: str = Field(min_length=6, max_length=140)
+    synthesized_bio: str = Field(min_length=16, max_length=560)
+    core_values: list[str] = Field(min_length=2, max_length=6)
+    humor_style: str = Field(min_length=4, max_length=140)
+    communication_cadence: str = Field(min_length=6, max_length=180)
+    attachment_boundary_signals: list[str] = Field(min_length=1, max_length=4)
+    dealbreakers: list[str] = Field(min_length=1, max_length=4)
+    vibe_tags: list[str] = Field(min_length=2, max_length=7)
+    who_i_am_summary: str = Field(min_length=16, max_length=520)
+    who_i_vibe_with_summary: str = Field(min_length=16, max_length=520)
+    opted_in_excerpts: list[str] = Field(default_factory=list, max_length=4)
